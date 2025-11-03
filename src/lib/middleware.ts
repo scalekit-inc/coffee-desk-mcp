@@ -1,11 +1,8 @@
 import { TokenValidationOptions } from '@scalekit-sdk/node';
 import { NextFunction, Request, Response } from 'express';
 import { config } from '../config/config.js';
-import { TOOLS } from '../tools/index.js';
 import { logger } from './logger.js';
 import { scalekit } from './scalekit.js';
-import { log } from 'console';
-import { number } from 'zod';
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -18,93 +15,124 @@ interface AuthenticatedRequest extends Request {
 
 const EXPECTED_AUDIENCE = config.publicUrl;
 
-// CRM API configuration
+// CoffeeDesk CRM configuration
 const CRM_BASE_URL = process.env.CRM_BASE_URL || '';
-const API_SECRET_KEY = process.env.API_SECRET_KEY || '';
 
-// Helper function to make authenticated requests to CRM API
-async function makeCrmApiRequest(endpoint: string, options: RequestInit = {}) {
+export const WWWHeader = {
+  HeaderKey: 'WWW-Authenticate',
+  HeaderValue: `Bearer realm="OAuth", resource_metadata="${config.publicUrl}/.well-known/oauth-protected-resource"`
+};
+
+// Helper function to make authenticated requests to CoffeeDesk CRM
+async function makeCrmApiRequest(endpoint: string, accessToken?: string, options: RequestInit = {}) {
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'X-API-Key': API_SECRET_KEY,
     };
+    
+    logger.info('[CRM] Preparing API request:', { accessToken: !!accessToken, endpoint });
+
+    // Add access token as cookie if provided
+    if (accessToken) {
+      headers['Cookie'] = `auth_access_token=${accessToken};auth_refresh_token=${accessToken}`;
+    }
     
     if (options.headers) {
       Object.assign(headers, options.headers);
     }
 
-    const response = await fetch(`${CRM_BASE_URL}${endpoint}`, { 
+    const url = `${CRM_BASE_URL}${endpoint}`;
+    logger.info('[CRM] Making request:', { url, method: options.method || 'GET' });
+
+    const response = await fetch(url, { 
       ...options, 
       headers 
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(`CRM API request failed: ${response.status} ${response.statusText} - ${errorData.error || 'Unknown error'}`);
+      const errorText = await response.text();
+      logger.error('[CRM] API request failed:', {
+        status: response.status,
+        statusText: response.statusText,
+        url,
+        errorBody: errorText.substring(0, 200)
+      });
+      
+      // Try to parse as JSON, but if it fails (HTML error page), throw with status
+      try {
+        const errorData = JSON.parse(errorText);
+        throw new Error(`CRM API error: ${response.status} - ${errorData.error || 'Unknown error'}`);
+      } catch {
+        throw new Error(`CRM API error: ${response.status} ${response.statusText}`);
+      }
     }
 
-    var respObj = await response.json();
-
-    log('CRM API request successful:', {
+    const respObj = await response.json();
+    logger.info('[CRM] Request successful:', {
       endpoint,
-      response: respObj
+      responseKeys: Object.keys(respObj)
     });
 
     return respObj;
   } catch (error) {
-    logger.error(`CRM API request failed for ${endpoint}:`, error);
+    logger.error(`[CRM] Request failed for ${endpoint}:`, error);
     throw error;
   }
 }
 
-// Helper function to find user by ID using CRM API (with fullstack- prefix handling)
-async function findUserById(userId: string) {
+// Helper function to get current user session from CRM
+async function getUserSession(accessToken: string) {
   try {
-    // First, try to get all users from the CRM API
-    const users = await makeCrmApiRequest('/api/users');
+    logger.info('[CRM] Fetching user session...');
     
-    // Log user lookup for demo
-    logger.info('[CRM] User Lookup:', {
-      searchingFor: userId,
-      totalUsers: users.length,
+    const sessionData = await makeCrmApiRequest('/session', accessToken);
+    
+    if (!sessionData || !sessionData.user) {
+      throw new Error('No user data in session response');
+    }
+    
+    logger.info('[CRM] Session user found:', {
+      id: sessionData.user.id,
+      email: sessionData.user.email
     });
     
-    // Try to find user with the exact ID first
-    let user = users.find((u: any) => u.id === userId);
+    return sessionData.user;
     
-    // If not found and userId doesn't start with 'fullstack-', try with prefix
-    if (!user && !userId.startsWith('fullstack-')) {
-      user = users.find((u: any) => u.id === `fullstack-${userId}`);
-      if (user) {
-        logger.info('[OK] User found with fullstack- prefix');
-      }
-    }
-    
-    // If not found and userId starts with 'fullstack-', try without prefix
-    if (!user && userId.startsWith('fullstack-')) {
-      const cleanId = userId.replace('fullstack-', '');
-      user = users.find((u: any) => u.id === cleanId);
-      if (user) {
-        logger.info('[OK] User found without fullstack- prefix');
-      }
-    }
-    
-    return user;
   } catch (error) {
-    logger.error('Failed to fetch user from CRM API:', error);
-    throw new Error('Failed to lookup user via CRM API');
+    logger.error('[CRM] Failed to fetch user session:', error);
+    throw new Error(`Failed to get user session from CoffeeDesk: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
 
-logger.info('[INIT] CRM API integration initialized');
-
-export const WWWHeader = {
-  HeaderKey: 'WWW-Authenticate',
-  //if running locally use this header value:
-  //HeaderValue: `Bearer realm="OAuth", resource_metadata="http://localhost:${config.port}/.well-known/oauth-protected-resource"`
-  HeaderValue: `Bearer realm="OAuth", resource_metadata="${config.publicUrl}/.well-known/oauth-protected-resource"`
-};
+// Helper function to extract user role and scopes from CRM user data
+function extractUserPermissions(userData: any) {
+  // Extract role from memberships (first active membership)
+  let role = 'user'; // default role
+  let scopes: string[] = [];
+  
+  if (userData.memberships && userData.memberships.length > 0) {
+    const activeMembership = userData.memberships.find(
+      (m: any) => m.membership_status === 'ACTIVE'
+    ) || userData.memberships[0];
+    
+    if (activeMembership && activeMembership.roles && activeMembership.roles.length > 0) {
+      role = activeMembership.roles[0].name || 'user';
+      
+      // Extract scopes from role permissions if available
+      if (activeMembership.roles[0].permissions) {
+        scopes = activeMembership.roles[0].permissions.map((p: any) => p.name);
+      }
+    }
+  }
+  
+  logger.info('[CRM] Extracted permissions:', {
+    role,
+    scopes,
+    memberships: userData.memberships?.length || 0
+  });
+  
+  return { role, scopes };
+}
 
 export async function authMiddleware(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
@@ -114,13 +142,7 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         logger.info('[AUTH] Auth check for:', { 
             method: req.method, 
             path: req.path,
-            headers: {
-                authorization: req.headers.authorization ? 'Bearer ***' : 'missing',
-                origin: req.headers.origin,
-                'content-type': req.headers['content-type']
-            },
-            body: req.body?.method || req.body,
-            query: req.query
+            hasAuthHeader: !!req.headers.authorization
         });
         
         // ============================================================
@@ -135,204 +157,121 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         
         const isPublicPath = publicPaths.some(path => req.path.startsWith(path));
         if (isPublicPath) {
-            logger.info('[OK] Public endpoint - no auth required', { 
-                path: req.path,
-                matchedPattern: publicPaths.find(p => req.path.startsWith(p))
-            });
+            logger.info('[OK] Public endpoint - no auth required', { path: req.path });
             return next();
         }
         
         // ============================================================
         // LOG 3: MCP PROTOCOL CHECK
         // ============================================================
-        // Only initialize and ping are allowed without auth (per MCP spec)
         const unauthenticatedMcpMethods = ['initialize', 'ping'];
         if (req.method === 'POST' && req.body?.method && unauthenticatedMcpMethods.includes(req.body.method)) {
             logger.info('[OK] MCP protocol method - no auth required', {
-                method: req.body.method,
-                clientInfo: req.body.params?.clientInfo,
-                protocolVersion: req.body.params?.protocolVersion
+                method: req.body.method
             });
             return next();
-        }
-        
-        // For other MCP methods (tools/list, tools/call, etc), auth IS required
-        if (req.method === 'POST' && req.body?.method) {
-            logger.info('[AUTH] MCP method requires authentication', {
-                method: req.body.method,
-                hasAuthHeader: !!req.headers.authorization
-            });
         }
 
         // ============================================================
         // LOG 4: TOKEN EXTRACTION
         // ============================================================
         const authHeader = req.headers['authorization'];
-        logger.info('header list:', req.headers);
-        logger.info('[AUTH] Extracting token from header:', {
-            hasAuthHeader: !!authHeader,
-            headerType: authHeader?.split(' ')[0],
-            tokenLength: authHeader?.split(' ')[1]?.length
-        });
-        
-        const token = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1]?.trim() : null;
+        const token = authHeader?.startsWith('Bearer') ? authHeader.split('Bearer ')[1]?.trim() : null;
 
         if (!token) {
-            logger.warn('[ERROR] Missing Bearer token', { 
-                path: req.path, 
-                method: req.method,
-                authHeader: authHeader ? 'present but invalid format' : 'missing'
-            });
+            logger.warn('[ERROR] Missing Bearer token', { path: req.path });
             throw new Error('Missing or invalid Bearer token');
         }
 
         // ============================================================
-        // LOG 5: TOKEN VALIDATION
+        // LOG 5: TOKEN VALIDATION WITH SCALEKIT
         // ============================================================
-        logger.info('[AUTH] Validating JWT Token...', {
-            tokenPrefix: token.substring(0, 20) + '...',
-            token: token,  // remove this later for security
-            tokenLength: token.length
-        });
+        logger.info('[AUTH] Validating JWT Token with Scalekit...');
 
-        let validateTokenOptions: TokenValidationOptions = { 
+        const validateTokenOptions: TokenValidationOptions = { 
             audience: [EXPECTED_AUDIENCE] 
         };
-        
-        logger.info('[AUTH] Token validation config:', {
-            expectedAudience: EXPECTED_AUDIENCE,
-            scalekitEnvUrl: config.skEnvUrl
-        });
         
         const tokenPayload = await scalekit.validateToken(token, validateTokenOptions);
         
         // ============================================================
-        // LOG 6: TOKEN PAYLOAD
+        // LOG 6: EXTRACT TOKEN PAYLOAD
         // ============================================================
         const userId = (tokenPayload as any)?.sub;
         const userEmail = (tokenPayload as any)?.email;
         const tokenScopes = (tokenPayload as any)?.scopes || (tokenPayload as any)?.scope?.split(' ') || [];
         
         logger.info('[OK] Token validated successfully:', {
-            userId: userId,
+            userId,
             email: userEmail,
-            scopes: tokenScopes,
-            issuer: (tokenPayload as any)?.iss?.replace('https://', '').split('.')[0] + '.scalekit.*',
-            fullPayload: tokenPayload
-        });
-        
-        // ============================================================
-        // LOG 7: USER LOOKUP
-        // ============================================================
-        logger.info('[CRM] Looking up user in CRM database...', {
-            searchingForUserId: userId,
-            crmBaseUrl: CRM_BASE_URL
+            tokenScopes
         });
         
         if (!userId) {
             throw new Error('No user ID found in token payload');
         }
         
-        const userData = await findUserById(userId);
+        // ============================================================
+        // LOG 7: FETCH USER SESSION FROM CRM
+        // ============================================================
+        logger.info('[CRM] Fetching user session from CoffeeDesk CRM...');
         
-        // ============================================================
-        // LOG 8: USER FOUND OR NOT FOUND
-        // ============================================================
+        const userData = await getUserSession(token);
+        
         if (!userData) {
-            logger.error('[ERROR] User not found in CRM database:', {
-                userId: userId,
-                email: userEmail,
-                attemptedLookup: {
-                    exact: userId,
-                    withPrefix: `fullstack-${userId}`,
-                    withoutPrefix: userId.replace('fullstack-', '')
-                }
-            });
-            throw new Error(`User not found via CRM API. Searched for user ID: ${userId}`);
+            logger.error('[ERROR] No user data in session:', { userId, email: userEmail });
+            throw new Error(`User session not found in CRM. User ID: ${userId}`);
         }
         
-        logger.info('[OK] User found in CRM:', {
+        logger.info('[OK] User session found:', {
             id: userData.id,
-            name: userData.name,
-            email: userData.email,
-            role: userData.role,
-            rawScopes: userData.scopes
+            email: userData.email
         });
 
         // ============================================================
-        // LOG 9: SCOPE PARSING
+        // LOG 8: EXTRACT PERMISSIONS FROM CRM USER DATA
         // ============================================================
-        let dbScopes: string[] = [];
-        try {
-            if (typeof userData.scopes === 'string') {
-                dbScopes = JSON.parse(userData.scopes);
-                logger.info('[SCOPES] Parsed scopes from string:', { dbScopes });
-            } else if (Array.isArray(userData.scopes)) {
-                dbScopes = userData.scopes;
-                logger.info('[SCOPES] Using scopes array directly:', { dbScopes });
-            }
-        } catch (error) {
-            logger.error('[ERROR] Failed to parse user scopes from CRM API response', {
-                rawScopes: userData.scopes,
-                type: typeof userData.scopes,
-                error: error instanceof Error ? error.message : String(error)
-            });
-            dbScopes = [];
-        }
+        const { role, scopes: crmScopes } = extractUserPermissions(userData);
 
         // ============================================================
-        // LOG 10: SCOPE INTERSECTION
+        // LOG 9: SCOPE INTERSECTION
         // ============================================================
-        const effectiveScopes = tokenScopes.filter((scope: string) => dbScopes.includes(scope));
-        const blockedScopes = tokenScopes.filter((scope: string) => !dbScopes.includes(scope));
+        // Use CRM scopes as the authoritative source
+        const effectiveScopes = crmScopes.length > 0 ? crmScopes : tokenScopes;
         
         logger.info('[SCOPES] Scope calculation complete:', {
-            tokenScopes: tokenScopes,
-            crmScopes: dbScopes,
-            effectiveScopes: effectiveScopes,
-            blockedScopes: blockedScopes,
-            hasAnyScopes: effectiveScopes.length > 0
+            tokenScopes,
+            crmScopes,
+            effectiveScopes,
+            role
         });
 
-        if (blockedScopes.length > 0) {
-            logger.warn('[WARNING] Some scopes restricted by CRM permissions:', {
-                blockedScopes: blockedScopes,
-                reason: 'Not present in CRM user permissions'
-            });
-        }
-
         // ============================================================
-        // LOG 11: FINAL AUTH SUCCESS
+        // LOG 10: SET AUTHENTICATED USER
         // ============================================================
         req.user = {
             id: userData.id,
-            email: userData.email,
+            email: userData.email || userEmail,
             scopes: effectiveScopes,
-            role: userData.role
+            role: role
         };
 
         logger.info('[SUCCESS] Authentication successful!', {
             userId: req.user.id,
-            userEmail: req.user.email,
             role: req.user.role,
-            permissions: req.user.scopes,
-            requestPath: req.path,
-            requestMethod: req.method
+            permissions: req.user.scopes.length
         });
         
         next();
         
     } catch (err) {
         // ============================================================
-        // LOG 12: ERROR DETAILS
+        // LOG 11: ERROR HANDLING
         // ============================================================
         logger.error('[ERROR] Authentication failed:', { 
             error: err instanceof Error ? err.message : String(err),
-            stack: err instanceof Error ? err.stack : undefined,
             path: req.path,
-            method: req.method,
-            origin: req.headers.origin,
-            hasAuthHeader: !!req.headers.authorization
+            method: req.method
         });
         
         const origin = req.headers.origin || '*';

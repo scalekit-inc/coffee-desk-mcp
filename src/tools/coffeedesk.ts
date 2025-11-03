@@ -6,41 +6,40 @@ import { validateToolScopes } from '../lib/middleware.js';
 import { userContextStore } from '../lib/transport.js';
 
 /**
- * Project Management API Configuration
- * Base URL for the backend API that handles project and task data
+ * CoffeeDesk CRM API Configuration
+ * Base URL for the backend API that handles CRM data
  */
 const API_BASE_URL = process.env.API_BASE_URL || '';
-const API_SECRET_KEY = process.env.API_SECRET_KEY || '';
 
 // Log API configuration for debugging
-logger.info('🔧 Project Management API Configuration:', {
+logger.info('🔧 CoffeeDesk CRM API Configuration:', {
   baseUrl: API_BASE_URL,
-  hasApiKey: !!API_SECRET_KEY,
-  apiKeyLength: API_SECRET_KEY.length,
-  apiKeyPrefix: API_SECRET_KEY.substring(0, 8) + '...'
 });
 
 /**
- * Helper function to make authenticated API calls
- * Uses the API secret key for backend authentication
+ * Helper function to make authenticated API calls to CoffeeDesk CRM
+ * Uses the user's access token passed from the auth middleware
  */
-async function makeAuthenticatedRequest(endpoint: string, options: RequestInit = {}) {
+async function makeAuthenticatedRequest(endpoint: string, accessToken?: string, options: RequestInit = {}) {
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'X-API-Key': API_SECRET_KEY,
     };
+    
+    // Add access token as cookie for CoffeeDesk authentication
+    if (accessToken) {
+      headers['Cookie'] = `auth_access_token=${accessToken}`;
+    }
     
     if (options.headers) {
       Object.assign(headers, options.headers);
     }
 
     // Debug log for API requests
-    logger.info('🔗 Making API request:', {
+    logger.info('🔗 Making CRM API request:', {
       endpoint: `${API_BASE_URL}${endpoint}`,
       method: options.method || 'GET',
-      hasApiKey: !!headers['X-API-Key'],
-      apiKeyPrefix: headers['X-API-Key']?.substring(0, 8) + '...'
+      hasAccessToken: !!accessToken
     });
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, { 
@@ -49,26 +48,32 @@ async function makeAuthenticatedRequest(endpoint: string, options: RequestInit =
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(`API request failed: ${response.status} ${response.statusText} - ${errorData.error || 'Unknown error'}`);
+      const errorText = await response.text();
+      logger.error('[CRM] API request failed:', {
+        status: response.status,
+        errorBody: errorText.substring(0, 200)
+      });
+      
+      try {
+        const errorData = JSON.parse(errorText);
+        throw new Error(`CRM API error: ${response.status} - ${errorData.error || 'Unknown error'}`);
+      } catch {
+        throw new Error(`CRM API error: ${response.status} ${response.statusText}`);
+      }
     }
 
     return await response.json();
   } catch (error) {
-    logger.error(`API request failed for ${endpoint}:`, error);
+    logger.error(`CRM API request failed for ${endpoint}:`, error);
     throw error;
   }
 }
 
 /**
- * Helper function to validate user scopes for a tool
- * Checks if the user has the required permissions to use the tool
+ * Helper function to get user context and access token
  */
-function validateUserScopes(context: any, toolName: keyof typeof TOOLS): boolean {
+function getUserContext(context: any) {
   // Get the most recent user context from the global store
-  let user = null;
-  
-  // Try to find the most recent user context
   const sessions = Array.from(userContextStore.entries());
   if (sessions.length > 0) {
     // Get the most recent session (highest timestamp)
@@ -77,31 +82,40 @@ function validateUserScopes(context: any, toolName: keyof typeof TOOLS): boolean
       const bTime = parseInt(b[0].split('_')[1]);
       return bTime - aTime;
     });
-    user = sessions[0][1]?.user;
+    return sessions[0][1];
   }
+  
+  return null;
+}
+
+/**
+ * Helper function to validate user scopes for a tool
+ * Checks if the user has the required permissions to use the tool
+ */
+function validateUserScopes(context: any, toolName: keyof typeof TOOLS): boolean {
+  const userContext = getUserContext(context);
   
   logger.info('🔐 Tool scope validation:', {
     toolName,
-    hasContext: !!context,
-    hasUser: !!user,
-    sessionsCount: sessions.length,
-    userId: user?.id,
-    userScopes: user?.scopes
+    hasContext: !!userContext,
+    hasUser: !!userContext?.user,
+    userId: userContext?.user?.id,
+    userScopes: userContext?.user?.scopes
   });
   
-  if (!user) {
+  if (!userContext?.user) {
     logger.warn('No user context found for scope validation');
     return false;
   }
 
   const requiredScopes = TOOLS[toolName].requiredScopes;
-  const userScopes = user.scopes || [];
+  const userScopes = userContext.user.scopes || [];
 
   const hasValidScope = validateToolScopes(userScopes, requiredScopes);
   
   if (!hasValidScope) {
     logger.warn(`User lacks required scopes for tool ${toolName}`, {
-      userId: user.id,
+      userId: userContext.user.id,
       userScopes,
       requiredScopes
     });
@@ -111,7 +125,7 @@ function validateUserScopes(context: any, toolName: keyof typeof TOOLS): boolean
 }
 
 /**
- * Register all Project Management tools with the MCP server
+ * Register all CoffeeDesk CRM tools with the MCP server
  * @param server - The MCP server instance
  */
 export function registerProjectManagementTools(server: McpServer) {
@@ -120,10 +134,6 @@ export function registerProjectManagementTools(server: McpServer) {
   // PROJECT TOOLS
   // ============================================================
   
-  /**
-   * Get a specific project by ID
-   * Requires: project:read scope
-   */
   TOOLS.get_project.registeredTool = server.tool(
     TOOLS.get_project.name,
     TOOLS.get_project.description,
@@ -133,7 +143,6 @@ export function registerProjectManagementTools(server: McpServer) {
     async (args: any, context: any) => {
       logger.info('📋 Invoked get_project tool', { projectId: args.id });
       
-      // Validate user has required scopes
       if (!validateUserScopes(context, 'get_project')) {
         return { 
           content: [{ 
@@ -143,8 +152,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const project = await makeAuthenticatedRequest(`/projects/${args.id}`);
+        const project = await makeAuthenticatedRequest(`/api/projects/${args.id}`, userContext?.accessToken);
         return { 
           content: [{ 
             type: 'text', 
@@ -162,10 +172,6 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  /**
-   * Get all projects for the organization
-   * Requires: project:read scope
-   */
   TOOLS.get_all_projects.registeredTool = server.tool(
     TOOLS.get_all_projects.name,
     TOOLS.get_all_projects.description,
@@ -182,8 +188,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const projects = await makeAuthenticatedRequest('/projects');
+        const projects = await makeAuthenticatedRequest('/api/projects', userContext?.accessToken);
         return { 
           content: [{ 
             type: 'text', 
@@ -201,10 +208,6 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  /**
-   * Create a new project
-   * Requires: project:write scope
-   */
   TOOLS.create_project.registeredTool = server.tool(
     TOOLS.create_project.name,
     TOOLS.create_project.description,
@@ -227,8 +230,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const project = await makeAuthenticatedRequest('/projects', {
+        const project = await makeAuthenticatedRequest('/api/projects', userContext?.accessToken, {
           method: 'POST',
           body: JSON.stringify(args)
         });
@@ -249,10 +253,6 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  /**
-   * Delete a project by ID
-   * Requires: project:write scope
-   */
   TOOLS.delete_project.registeredTool = server.tool(
     TOOLS.delete_project.name,
     TOOLS.delete_project.description,
@@ -271,8 +271,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const result = await makeAuthenticatedRequest(`/projects/${args.id}`, {
+        const result = await makeAuthenticatedRequest(`/api/projects/${args.id}`, userContext?.accessToken, {
           method: 'DELETE'
         });
         return { 
@@ -296,10 +297,6 @@ export function registerProjectManagementTools(server: McpServer) {
   // TASK TOOLS
   // ============================================================
 
-  /**
-   * Get a specific task by ID
-   * Requires: project:read scope
-   */
   TOOLS.get_task.registeredTool = server.tool(
     TOOLS.get_task.name,
     TOOLS.get_task.description,
@@ -318,8 +315,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const task = await makeAuthenticatedRequest(`/tasks/${args.id}`);
+        const task = await makeAuthenticatedRequest(`/api/tasks/${args.id}`, userContext?.accessToken);
         return { 
           content: [{ 
             type: 'text', 
@@ -337,10 +335,6 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  /**
-   * Get all tasks for the organization
-   * Requires: project:read scope
-   */
   TOOLS.get_all_tasks.registeredTool = server.tool(
     TOOLS.get_all_tasks.name,
     TOOLS.get_all_tasks.description,
@@ -357,8 +351,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const tasks = await makeAuthenticatedRequest('/tasks');
+        const tasks = await makeAuthenticatedRequest('/api/tasks', userContext?.accessToken);
         return { 
           content: [{ 
             type: 'text', 
@@ -376,10 +371,6 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  /**
-   * Get all tasks for a specific project
-   * Requires: project:read scope
-   */
   TOOLS.get_project_tasks.registeredTool = server.tool(
     TOOLS.get_project_tasks.name,
     TOOLS.get_project_tasks.description,
@@ -398,8 +389,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const tasks = await makeAuthenticatedRequest(`/tasks?project_id=${args.project_id}`);
+        const tasks = await makeAuthenticatedRequest(`/api/tasks?project_id=${args.project_id}`, userContext?.accessToken);
         return { 
           content: [{ 
             type: 'text', 
@@ -417,10 +409,6 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  /**
-   * Create a new task
-   * Requires: project:write scope
-   */
   TOOLS.create_task.registeredTool = server.tool(
     TOOLS.create_task.name,
     TOOLS.create_task.description,
@@ -444,8 +432,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const task = await makeAuthenticatedRequest('/tasks', {
+        const task = await makeAuthenticatedRequest('/api/tasks', userContext?.accessToken, {
           method: 'POST',
           body: JSON.stringify(args)
         });
@@ -466,10 +455,6 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  /**
-   * Delete a task by ID
-   * Requires: project:write scope
-   */
   TOOLS.delete_task.registeredTool = server.tool(
     TOOLS.delete_task.name,
     TOOLS.delete_task.description,
@@ -488,8 +473,9 @@ export function registerProjectManagementTools(server: McpServer) {
         };
       }
 
+      const userContext = getUserContext(context);
       try {
-        const result = await makeAuthenticatedRequest(`/tasks/${args.id}`, {
+        const result = await makeAuthenticatedRequest(`/api/tasks/${args.id}`, userContext?.accessToken, {
           method: 'DELETE'
         });
         return { 
@@ -509,5 +495,186 @@ export function registerProjectManagementTools(server: McpServer) {
     }
   );
 
-  logger.info('✅ All Project Management tools registered successfully');
+  // ============================================================
+  // MEMBER MANAGEMENT TOOLS
+  // ============================================================
+
+  TOOLS.get_workspace_members.registeredTool = server.tool(
+    TOOLS.get_workspace_members.name,
+    TOOLS.get_workspace_members.description,
+    {},
+    async (_args: any, context: any) => {
+      logger.info('👥 Invoked get_workspace_members tool');
+      
+      if (!validateUserScopes(context, 'get_workspace_members')) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: 'Error: Insufficient permissions. You need member:read scope to view members.' 
+          }] 
+        };
+      }
+
+      const userContext = getUserContext(context);
+      try {
+        const members = await makeAuthenticatedRequest('/api/workspace/members', userContext?.accessToken);
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: JSON.stringify(members, null, 2) 
+          }] 
+        };
+      } catch (error) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: `Error fetching workspace members: ${error instanceof Error ? error.message : String(error)}` 
+          }] 
+        };
+      }
+    }
+  );
+
+  TOOLS.create_workspace_member.registeredTool = server.tool(
+    TOOLS.create_workspace_member.name,
+    TOOLS.create_workspace_member.description,
+    {
+      email: z.string().email().describe('Email address of the new member'),
+      firstName: z.string().optional().describe('First name of the new member'),
+      lastName: z.string().optional().describe('Last name of the new member'),
+      role: z.string().describe('Role to assign to the member'),
+      sendInvitationEmail: z.boolean().optional().describe('Whether to send invitation email (default: true)')
+    },
+    async (args: any, context: any) => {
+      logger.info('✉️ Invoked create_workspace_member tool', { email: args.email });
+      
+      if (!validateUserScopes(context, 'create_workspace_member')) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: 'Error: Insufficient permissions. You need member:write scope to invite members.' 
+          }] 
+        };
+      }
+
+      const userContext = getUserContext(context);
+      try {
+        const member = await makeAuthenticatedRequest('/api/workspace/members', userContext?.accessToken, {
+          method: 'POST',
+          body: JSON.stringify(args)
+        });
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: JSON.stringify(member, null, 2) 
+          }] 
+        };
+      } catch (error) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: `Error inviting member: ${error instanceof Error ? error.message : String(error)}` 
+          }] 
+        };
+      }
+    }
+  );
+
+  TOOLS.delete_workspace_member.registeredTool = server.tool(
+    TOOLS.delete_workspace_member.name,
+    TOOLS.delete_workspace_member.description,
+    {
+      member_id: z.string().describe('Member ID to remove from workspace')
+    },
+    async (args: any, context: any) => {
+      logger.info('🗑️ Invoked delete_workspace_member tool', { memberId: args.member_id });
+      
+      if (!validateUserScopes(context, 'delete_workspace_member')) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: 'Error: Insufficient permissions. You need member:write scope to remove members.' 
+          }] 
+        };
+      }
+
+      const userContext = getUserContext(context);
+      try {
+        const result = await makeAuthenticatedRequest(`/api/workspace/members/${args.member_id}`, userContext?.accessToken, {
+          method: 'DELETE'
+        });
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: JSON.stringify(result, null, 2) 
+          }] 
+        };
+      } catch (error) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: `Error removing member: ${error instanceof Error ? error.message : String(error)}` 
+          }] 
+        };
+      }
+    }
+  );
+
+  TOOLS.resend_member_invite.registeredTool = server.tool(
+    TOOLS.resend_member_invite.name,
+    TOOLS.resend_member_invite.description,
+    {
+      organization_id: z.string().describe('Organization ID'),
+      user_id: z.string().describe('User ID to resend invite for')
+    },
+    async (args: any, context: any) => {
+      logger.info('✉️ Invoked resend_member_invite tool', { userId: args.user_id });
+      
+      if (!validateUserScopes(context, 'resend_member_invite')) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: 'Error: Insufficient permissions. You need member:write scope to resend invites.' 
+          }] 
+        };
+      }
+
+      const userContext = getUserContext(context);
+      try {
+        const result = await makeAuthenticatedRequest('/api/workspace/members/resend-invite', userContext?.accessToken, {
+          method: 'POST',
+          body: JSON.stringify(args)
+        });
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: JSON.stringify(result, null, 2) 
+          }] 
+        };
+      } catch (error) {
+        return { 
+          content: [{ 
+            type: 'text', 
+            text: `Error resending invite: ${error instanceof Error ? error.message : String(error)}` 
+          }] 
+        };
+      }
+    }
+  );
+
+    // At the very end, verify registration
+  const toolsRegistered = Object.entries(TOOLS).map(([key, tool]) => ({
+    name: key,
+    registered: !!tool.registeredTool,
+    scopes: tool.requiredScopes
+  }));
+  
+  logger.info('📊 Tool registration summary:', {
+    tools: toolsRegistered,
+    successCount: toolsRegistered.filter(t => t.registered).length,
+    failedCount: toolsRegistered.filter(t => !t.registered).length
+  });
+
+
+  logger.info('✅ All CoffeeDesk CRM tools registered successfully');
 }

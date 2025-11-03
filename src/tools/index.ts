@@ -1,12 +1,15 @@
 import { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerProjectManagementTools } from './coffeedesk.js';
+import { logger } from '../lib/logger.js';
 
 /**
- * Tool definitions for the Project Management MCP Server
+ * Tool definitions for the CoffeeDesk CRM MCP Server
  * 
  * Each tool requires specific OAuth scopes to control access:
  * - project:read: Read access to projects and tasks
  * - project:write: Create, update, and delete projects and tasks
+ * - member:read: Read access to workspace members
+ * - member:write: Manage workspace members (invite, delete, update)
  */
 const toolsList = {
   // Project Tools
@@ -57,6 +60,28 @@ const toolsList = {
     description: 'Delete a task by ID',
     requiredScopes: ['project:write'],
   },
+  
+  // Member Management Tools
+  get_workspace_members: {
+    name: 'get_workspace_members',
+    description: 'Retrieve all members in the workspace/organization',
+    requiredScopes: ['member:read'],
+  },
+  create_workspace_member: {
+    name: 'create_workspace_member',
+    description: 'Invite a new member to the workspace',
+    requiredScopes: ['member:write'],
+  },
+  delete_workspace_member: {
+    name: 'delete_workspace_member',
+    description: 'Remove a member from the workspace',
+    requiredScopes: ['member:write'],
+  },
+  resend_member_invite: {
+    name: 'resend_member_invite',
+    description: 'Resend invitation email to a pending member',
+    requiredScopes: ['member:write'],
+  },
 } as const;
 
 export type ToolKey = keyof typeof toolsList;
@@ -77,8 +102,32 @@ export const TOOLS: { [K in ToolKey]: ToolDefinition & { name: K } } = Object.fr
 
 /**
  * Register all MCP tools with the server
+ * The MCP SDK will automatically handle tools/list and tools/call
  * @param server - The MCP server instance
  */
 export function registerTools(server: McpServer) {
-  registerProjectManagementTools(server);
+  logger.info('🔧 Starting tool registration...', {
+    totalTools: Object.keys(TOOLS).length,
+    toolNames: Object.keys(TOOLS)
+  });
+  
+  try {
+    registerProjectManagementTools(server);
+    
+    // Verify tools were registered by counting
+    const registeredCount = Object.values(TOOLS).filter(t => t.registeredTool).length;
+    
+    logger.info('✅ Tool registration complete!', {
+      registered: registeredCount,
+      total: Object.keys(TOOLS).length,
+      toolNames: Object.keys(TOOLS)
+    });
+    
+    if (registeredCount === 0) {
+      logger.error('⚠️ WARNING: No tools were registered!');
+    }
+  } catch (error) {
+    logger.error('❌ Error during tool registration:', error);
+    throw error;
+  }
 }

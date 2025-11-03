@@ -29,7 +29,7 @@ oauthRouter.get('/health', (req, res) => {
 
 // Dynamic client registration
 oauthRouter.post('/register', async (req, res) => {
-  logger.info('ðŸ“ OAuth client registration request:', {
+  logger.info('OAuth client registration request:', {
     clientName: req.body.client_name,
     redirectUris: req.body.redirect_uris,
     scope: req.body.scope
@@ -75,7 +75,7 @@ oauthRouter.get('/oauth/authorize', async (req, res) => {
       ? requestedScopes 
       : ['openid', 'profile', 'email', 'crm:read', 'crm:write'];
     
-    logger.info('ðŸ” Building authorization URL with:', {
+    logger.info('Building authorization URL with:', {
       redirectUri: req.query.redirect_uri,
       scopes: scopes,
       state: req.query.state
@@ -90,7 +90,7 @@ oauthRouter.get('/oauth/authorize', async (req, res) => {
       }
     );
     
-    logger.info('âœ… Redirecting to Scalekit:', {
+    logger.info('Redirecting to Scalekit:', {
       url: authorizationUrl.toString().substring(0, 100) + '...'
     });
     
@@ -111,7 +111,7 @@ oauthRouter.get('/oauth/authorize', async (req, res) => {
 
 // OAuth token endpoint
 oauthRouter.post('/oauth/token', async (req, res) => {
-  logger.info('ðŸŽ« OAuth token request:', {
+  logger.info('OAuth token request:', {
     grantType: req.body.grant_type,
     hasCode: !!req.body.code,
     hasRefreshToken: !!req.body.refresh_token,
@@ -122,7 +122,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
     const { grant_type, code, redirect_uri, refresh_token, client_id, client_secret } = req.body;
     
     if (grant_type === 'authorization_code') {
-      logger.info('ðŸ”„ Exchanging authorization code for tokens...');
+      logger.info('Exchanging authorization code for tokens...');
       
       // Call Scalekit's token endpoint directly
       const tokenResponse = await fetch(`${config.skEnvUrl}/oauth/token`, {
@@ -141,7 +141,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
       
       if (!tokenResponse.ok) {
         const errorData = await tokenResponse.json().catch(() => ({}));
-        logger.error('âŒ Scalekit token exchange failed:', {
+        logger.error('Scalekit token exchange failed:', {
           status: tokenResponse.status,
           error: errorData
         });
@@ -150,7 +150,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
       
       const tokens = await tokenResponse.json();
       
-      logger.info('âœ… Access token issued successfully:', {
+      logger.info('Access token issued successfully:', {
         hasAccessToken: !!tokens.access_token,
         hasRefreshToken: !!tokens.refresh_token,
         expiresIn: tokens.expires_in
@@ -159,7 +159,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
       res.json(tokens);
       
     } else if (grant_type === 'refresh_token') {
-      logger.info('ðŸ”„ Refreshing access token...');
+      logger.info(' Refreshing access token...');
       
       // Call Scalekit's token endpoint directly
       const tokenResponse = await fetch(`${config.skEnvUrl}/oauth/token`, {
@@ -177,7 +177,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
       
       if (!tokenResponse.ok) {
         const errorData = await tokenResponse.json().catch(() => ({}));
-        logger.error('âŒ Scalekit token refresh failed:', {
+        logger.error('Scalekit token refresh failed:', {
           status: tokenResponse.status,
           error: errorData
         });
@@ -186,7 +186,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
       
       const tokens = await tokenResponse.json();
       
-      logger.info('âœ… Token refreshed successfully:', {
+      logger.info('Token refreshed successfully:', {
         hasAccessToken: !!tokens.access_token,
         hasRefreshToken: !!tokens.refresh_token,
         expiresIn: tokens.expires_in
@@ -217,7 +217,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
 
 // OAuth callback endpoint
 oauthRouter.get('/oauth/callback', async (req, res) => {
-  logger.info('ðŸ”„ OAuth callback received:', {
+  logger.info(' OAuth callback received:', {
     hasCode: !!req.query.code,
     state: req.query.state,
     error: req.query.error
@@ -277,10 +277,10 @@ oauthRouter.get('/oauth/callback', async (req, res) => {
 
 // MCP Server metadata endpoint (for Claude.ai discovery)
 oauthRouter.get('/mcp-metadata', (req, res) => {
-  logger.info('ðŸ“‹ MCP metadata request');
+  logger.info('MCP metadata request');
   
   res.json({
-    name: "Beats CRM MCP Server",
+    name: "CoffeeDesk Server",
     version: config.serverVersion,
     description: "Enterprise CRM with Scalekit OAuth authentication",
     capabilities: {
@@ -293,7 +293,7 @@ oauthRouter.get('/mcp-metadata', (req, res) => {
       authorizationUrl: `${config.publicUrl}/oauth/authorize`,
       tokenUrl: `${config.publicUrl}/oauth/token`,
       registrationUrl: `${config.publicUrl}/register`,
-      scopes: ["crm:read", "crm:write", "crm:admin"]
+      scopes: ["crm:read", "crm:write", "crm:admin", "get_project", "get_all_projects", "get_all_tasks", "get_project_tasks", "get_task", "create_project", "create_task", "delete_task", "delete_project"]
     },
     discoveryUrl: `${config.publicUrl}/.well-known/oauth-protected-resource`
   });

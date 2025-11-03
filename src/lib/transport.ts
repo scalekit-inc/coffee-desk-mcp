@@ -12,44 +12,77 @@ interface AuthenticatedRequest extends express.Request {
   };
 }
 
-// Global context store to pass user context to tools
 export const userContextStore = new Map<string, any>();
 
 export const setupTransportRoutes = (
   app: express.Express,
   server: McpServer
 ) => {
+  logger.info('🔌 Setting up MCP transport routes...');
+  
   app.post('/', async (req: AuthenticatedRequest, res) => {
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined, // stateless
+    try {
+      logger.info('📨 MCP Request:', {
+      method: req.body?.method,
+      id: req.body?.id,
+      hasUser: !!req.user
     });
     
-    // Store user context globally with a session key
-    const sessionKey = `session_${Date.now()}_${Math.random()}`;
-    if (req.user) {
-      userContextStore.set(sessionKey, { user: req.user });
-      
-      logger.info('ðŸ”— Storing user context for MCP tools:', {
-        sessionKey,
-        hasUser: !!req.user,
-        userId: req.user?.id,
-        scopes: req.user?.scopes
+      // Create stateless transport
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
       });
       
-      // Clean up old sessions (keep only last 10)
-      if (userContextStore.size > 10) {
-        const keys = Array.from(userContextStore.keys());
-        for (let i = 0; i < keys.length - 10; i++) {
-          userContextStore.delete(keys[i]);
+      // Close transport when response closes
+      res.on('close', () => {
+        transport.close();
+      });
+      
+      // Store user context
+      const sessionKey = `session_${Date.now()}_${Math.random()}`;
+      if (req.user) {
+        const authHeader = req.headers['authorization'];
+        const accessToken = authHeader?.startsWith('Bearer ') 
+          ? authHeader.split('Bearer ')[1]?.trim() 
+          : undefined;
+        
+        userContextStore.set(sessionKey, { 
+          user: req.user,
+          accessToken: accessToken
+        });
+        
+        logger.info('✅ User context stored:', {
+          userId: req.user?.id,
+          scopes: req.user?.scopes?.length
+        });
+        
+        // Clean up old sessions
+        if (userContextStore.size > 10) {
+          const keys = Array.from(userContextStore.keys());
+          for (let i = 0; i < keys.length - 10; i++) {
+            userContextStore.delete(keys[i]);
+          }
         }
       }
-    }
-    
-    await server.connect(transport);
-    try {
+      
+      // Connect and handle request
+      await server.connect(transport);
       await transport.handleRequest(req, res, req.body);
+      
     } catch (error) {
-      logger.error('Transport error:', error);
+      logger.error('❌ Transport error:', error);
+      if (!res.headersSent) {
+        res.status(500).json({
+          jsonrpc: '2.0',
+          error: {
+            code: -32603,
+            message: 'Internal server error'
+          },
+          id: null
+        });
+      }
     }
   });
+  
+  logger.info('✅ MCP transport configured');
 };
