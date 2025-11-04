@@ -29,7 +29,7 @@ oauthRouter.get('/health', (req, res) => {
 
 // Dynamic client registration
 oauthRouter.post('/register', async (req, res) => {
-  logger.info('OAuth client registration request:', {
+  logger.info('📝 OAuth client registration request:', {
     clientName: req.body.client_name,
     redirectUris: req.body.redirect_uris,
     scope: req.body.scope
@@ -44,14 +44,14 @@ oauthRouter.post('/register', async (req, res) => {
       grant_types: req.body.grant_types || ['authorization_code', 'refresh_token'],
       response_types: req.body.response_types || ['code'],
       token_endpoint_auth_method: req.body.token_endpoint_auth_method || 'client_secret_post',
-      scope: req.body.scope || 'crm:read crm:write'
+      scope: req.body.scope || 'data:read data:write workspace:settings'
     };
     
-    logger.info('Client registered successfully');
+    logger.info('✅ Client registered successfully');
     res.json(response);
     
   } catch (error) {
-    logger.error('Client registration failed:', error);
+    logger.error('❌ Client registration failed:', error);
     res.status(500).json({ 
       error: 'registration_failed',
       error_description: error instanceof Error ? error.message : 'Unknown error'
@@ -69,11 +69,12 @@ oauthRouter.get('/oauth/authorize', async (req, res) => {
   });
   
   try {
-    // Parse scopes
+    // Parse scopes with new permission model
     const requestedScopes = (req.query.scope as string)?.split(' ') || [];
     const scopes = requestedScopes.length > 0 
       ? requestedScopes 
-      : ['openid', 'profile', 'email', 'crm:read', 'crm:write'];
+      : ['openid', 'profile', 'email', 'data:read', 'data:write', 'workspace:settings'];
+    
     
     logger.info('Building authorization URL with:', {
       redirectUri: req.query.redirect_uri,
@@ -81,7 +82,7 @@ oauthRouter.get('/oauth/authorize', async (req, res) => {
       state: req.query.state
     });
     
-    // âœ… Use shared Scalekit instance
+    //Use shared Scalekit instance
     const authorizationUrl = scalekit.getAuthorizationUrl(
       req.query.redirect_uri as string,
       {
@@ -277,10 +278,10 @@ oauthRouter.get('/oauth/callback', async (req, res) => {
 
 // MCP Server metadata endpoint (for Claude.ai discovery)
 oauthRouter.get('/mcp-metadata', (req, res) => {
-  logger.info('MCP metadata request');
+  logger.info('📋 MCP metadata request');
   
   res.json({
-    name: "CoffeeDesk Server",
+    name: "Coffeedesk CRM MCP Server",
     version: config.serverVersion,
     description: "Enterprise CRM with Scalekit OAuth authentication",
     capabilities: {
@@ -293,7 +294,7 @@ oauthRouter.get('/mcp-metadata', (req, res) => {
       authorizationUrl: `${config.publicUrl}/oauth/authorize`,
       tokenUrl: `${config.publicUrl}/oauth/token`,
       registrationUrl: `${config.publicUrl}/register`,
-      scopes: ["crm:read", "crm:write", "crm:admin", "get_project", "get_all_projects", "get_all_tasks", "get_project_tasks", "get_task", "create_project", "create_task", "delete_task", "delete_project"]
+      scopes: ["data:read", "data:write", "workspace:settings"]
     },
     discoveryUrl: `${config.publicUrl}/.well-known/oauth-protected-resource`
   });

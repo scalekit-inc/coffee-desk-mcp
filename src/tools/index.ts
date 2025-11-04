@@ -12,75 +12,79 @@ import { logger } from '../lib/logger.js';
  * - member:write: Manage workspace members (invite, delete, update)
  */
 const toolsList = {
-  // Project Tools
+  // Project Tools - READ
   get_project: {
     name: 'get_project',
     description: 'Retrieve a specific project by ID',
-    requiredScopes: ['project:read'],
+    requiredScopes: ['data:read'],
   },
   get_all_projects: {
     name: 'get_all_projects',
     description: 'Retrieve all projects for the organization',
-    requiredScopes: ['project:read'],
-  },
-  create_project: {
-    name: 'create_project',
-    description: 'Create a new project',
-    requiredScopes: ['project:write'],
-  },
-  delete_project: {
-    name: 'delete_project',
-    description: 'Delete a project by ID',
-    requiredScopes: ['project:write'],
+    requiredScopes: ['data:read'],
   },
   
-  // Task Tools
+  // Task Tools - READ
   get_task: {
     name: 'get_task',
     description: 'Retrieve a specific task by ID',
-    requiredScopes: ['project:read'],
+    requiredScopes: ['data:read'],
   },
   get_all_tasks: {
     name: 'get_all_tasks',
     description: 'Retrieve all tasks for the organization',
-    requiredScopes: ['project:read'],
+    requiredScopes: ['data:read'],
   },
   get_project_tasks: {
     name: 'get_project_tasks',
     description: 'Retrieve all tasks for a specific project',
-    requiredScopes: ['project:read'],
+    requiredScopes: ['data:read'],
   },
+  
+  // Project Tools - WRITE
+  create_project: {
+    name: 'create_project',
+    description: 'Create a new project',
+    requiredScopes: ['data:write'],
+  },
+  delete_project: {
+    name: 'delete_project',
+    description: 'Delete a project by ID',
+    requiredScopes: ['data:write'],
+  },
+  
+  // Task Tools - WRITE
   create_task: {
     name: 'create_task',
     description: 'Create a new task',
-    requiredScopes: ['project:write'],
+    requiredScopes: ['data:write'],
   },
   delete_task: {
     name: 'delete_task',
     description: 'Delete a task by ID',
-    requiredScopes: ['project:write'],
+    requiredScopes: ['data:write'],
   },
   
-  // Member Management Tools
+  // Workspace Settings Tools
   get_workspace_members: {
     name: 'get_workspace_members',
     description: 'Retrieve all members in the workspace/organization',
-    requiredScopes: ['member:read'],
+    requiredScopes: ['organization:settings'],
   },
   create_workspace_member: {
     name: 'create_workspace_member',
     description: 'Invite a new member to the workspace',
-    requiredScopes: ['member:write'],
+    requiredScopes: ['organization:settings'],
   },
   delete_workspace_member: {
     name: 'delete_workspace_member',
     description: 'Remove a member from the workspace',
-    requiredScopes: ['member:write'],
+    requiredScopes: ['organization:settings'],
   },
   resend_member_invite: {
     name: 'resend_member_invite',
     description: 'Resend invitation email to a pending member',
-    requiredScopes: ['member:write'],
+    requiredScopes: ['organization:settings'],
   },
 } as const;
 
