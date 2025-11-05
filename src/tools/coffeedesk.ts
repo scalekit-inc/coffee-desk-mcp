@@ -233,9 +233,14 @@ export function registerProjectManagementTools(server: McpServer) {
 
       const userContext = getUserContext(context);
       try {
+        const projectData = {
+          ...args,
+          organization_id: userContext?.user?.organizationId
+        };
+        logger.info('📝 Creating project with data:', { projectData });
         const project = await makeAuthenticatedRequest('/api/projects', userContext?.accessToken, {
           method: 'POST',
-          body: JSON.stringify(args)
+          body: JSON.stringify(projectData)  // ✅ Using projectData
         });
         return { 
           content: [{ 
@@ -435,9 +440,16 @@ export function registerProjectManagementTools(server: McpServer) {
 
       const userContext = getUserContext(context);
       try {
+        const taskData = {
+          ...args,
+          organization_id: userContext?.user?.organizationId
+        };
+
+        logger.info('📝 Creating task with data:', { taskData });
+
         const task = await makeAuthenticatedRequest('/api/tasks', userContext?.accessToken, {
           method: 'POST',
-          body: JSON.stringify(args)
+          body: JSON.stringify(taskData)
         });
         return { 
           content: [{ 
@@ -560,9 +572,14 @@ export function registerProjectManagementTools(server: McpServer) {
 
       const userContext = getUserContext(context);
       try {
+        const memberData = {
+          ...args,
+          organization_id: userContext?.user?.organizationId
+        };
+        logger.info('📝 Inviting member with data:', { memberData });
         const member = await makeAuthenticatedRequest('/api/workspace/members', userContext?.accessToken, {
           method: 'POST',
-          body: JSON.stringify(args)
+          body: JSON.stringify(memberData)  // ✅ Using memberData
         });
         return { 
           content: [{ 

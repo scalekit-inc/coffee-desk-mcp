@@ -9,6 +9,7 @@ interface AuthenticatedRequest extends express.Request {
     email: string;
     scopes: string[];
     role: string;
+    organizationId?: string;
   };
 }
 
