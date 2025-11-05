@@ -44,7 +44,7 @@ oauthRouter.post('/register', async (req, res) => {
       grant_types: req.body.grant_types || ['authorization_code', 'refresh_token'],
       response_types: req.body.response_types || ['code'],
       token_endpoint_auth_method: req.body.token_endpoint_auth_method || 'client_secret_post',
-      scope: req.body.scope || 'data:read data:write workspace:settings'
+      scope: req.body.scope || 'data:read data:write organization:settings'
     };
     
     logger.info('✅ Client registered successfully');
@@ -73,7 +73,8 @@ oauthRouter.get('/oauth/authorize', async (req, res) => {
     const requestedScopes = (req.query.scope as string)?.split(' ') || [];
     const scopes = requestedScopes.length > 0 
       ? requestedScopes 
-      : ['openid', 'profile', 'email', 'data:read', 'data:write', 'workspace:settings'];
+      : ['openid', 'profile', 'email', 'data:read', 'data:write','organization:settings'];
+      logger.info('Requested scopes parsed as:', { scopes });
     
     
     logger.info('Building authorization URL with:', {

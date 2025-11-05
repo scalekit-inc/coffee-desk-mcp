@@ -12,6 +12,7 @@ interface AuthenticatedRequest extends Request {
     role: string;
     organizationId?: string;
   };
+  accessToken?: string;
 }
 
 const EXPECTED_AUDIENCE = config.publicUrl;
@@ -130,11 +131,13 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         const userId = (tokenPayload as any)?.sub;
         const userEmail = (tokenPayload as any)?.email;
         const organizationId = (tokenPayload as any)?.org_id || (tokenPayload as any)?.organization_id;
+        const userRole = extractRole(tokenPayload);
         
         logger.info('[OK] Token validated successfully:', {
             userId,
             email: userEmail,
-            orgId: organizationId
+            orgId: organizationId,
+            role: userRole
         });
         
         if (!userId) {
@@ -144,13 +147,23 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         // ============================================================
         // LOG 7: EXTRACT SCOPES AND ROLE FROM TOKEN
         // ============================================================
-        const scopes = extractScopes(tokenPayload);
-        const role = extractRole(tokenPayload);
-        
-        logger.info('[AUTH] Extracted permissions from token:', {
-            role,
-            scopes,
-            scopeCount: scopes.length
+        let enforcedScopes: string[];
+
+        if (userRole === 'admin') {
+            enforcedScopes = ['data:read', 'data:write', 'organization:settings'];
+            logger.info('[AUTH] Admin role detected - granting all scopes');
+        } else {
+            enforcedScopes = ['data:read'];
+            logger.info('[AUTH] Member role detected - granting read-only scope');
+        }
+
+        // Extract what scopes were in the token (for logging)
+        // Extract what scopes were in the token (for logging)
+        const tokenScopes = extractScopes(tokenPayload);
+        logger.info('[AUTH] Scope enforcement:', {
+            role: userRole,
+            tokenScopes: tokenScopes,
+            enforcedScopes: enforcedScopes
         });
 
         // ============================================================
@@ -159,8 +172,8 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         req.user = {
             id: userId,
             email: userEmail,
-            scopes: scopes,
-            role: role,
+            scopes: enforcedScopes,
+            role: userRole,
             organizationId: organizationId
         };
 
@@ -197,6 +210,8 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
                 error_description: err instanceof Error ? err.message : 'Invalid or missing Bearer token'
             });
     }
+
+
 }
 
 // Helper function to validate tool-level scopes

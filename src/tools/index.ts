@@ -6,10 +6,9 @@ import { logger } from '../lib/logger.js';
  * Tool definitions for the CoffeeDesk CRM MCP Server
  * 
  * Each tool requires specific OAuth scopes to control access:
- * - project:read: Read access to projects and tasks
- * - project:write: Create, update, and delete projects and tasks
- * - member:read: Read access to workspace members
- * - member:write: Manage workspace members (invite, delete, update)
+ * - data:read: Read access to projects and tasks
+ * - data:write: Create, update, and delete projects and tasks
+ * - organization:settings Read access to workspace members, manage workspace members (invite, delete, update)
  */
 const toolsList = {
   // Project Tools - READ
@@ -65,25 +64,25 @@ const toolsList = {
     requiredScopes: ['data:write'],
   },
   
-  // Workspace Settings Tools
+  // Organization Settings Tools
   get_workspace_members: {
     name: 'get_workspace_members',
-    description: 'Retrieve all members in the workspace/organization',
+    description: 'Retrieve all user in the workspace/organization',
     requiredScopes: ['organization:settings'],
   },
   create_workspace_member: {
     name: 'create_workspace_member',
-    description: 'Invite a new member to the workspace',
+    description: 'Invite a new user to the organization',
     requiredScopes: ['organization:settings'],
   },
   delete_workspace_member: {
     name: 'delete_workspace_member',
-    description: 'Remove a member from the workspace',
+    description: 'Remove a user from the workspace',
     requiredScopes: ['organization:settings'],
   },
   resend_member_invite: {
     name: 'resend_member_invite',
-    description: 'Resend invitation email to a pending member',
+    description: 'Resend invitation email to a pending user',
     requiredScopes: ['organization:settings'],
   },
 } as const;

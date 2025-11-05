@@ -20,6 +20,7 @@ logger.info('🔧 CoffeeDesk CRM API Configuration:', {
  * Helper function to make authenticated API calls to CoffeeDesk CRM
  * Uses the user's access token passed from the auth middleware
  */
+
 async function makeAuthenticatedRequest(endpoint: string, accessToken?: string, options: RequestInit = {}) {
   try {
     const headers: Record<string, string> = {
@@ -147,7 +148,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:read scope to view projects.' 
+            text: 'Error: Insufficient permissions. You need data:read scope to view projects.' 
           }] 
         };
       }
@@ -183,7 +184,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:read scope to view projects.' 
+            text: 'Error: Insufficient permissions. You need data:read scope to view projects.' 
           }] 
         };
       }
@@ -225,7 +226,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:write scope to create projects.' 
+            text: 'Error: Insufficient permissions. You need data:write scope to create projects.' 
           }] 
         };
       }
@@ -266,7 +267,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:write scope to delete projects.' 
+            text: 'Error: Insufficient permissions. You need data:write scope to delete projects.' 
           }] 
         };
       }
@@ -310,7 +311,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:read scope to view tasks.' 
+            text: 'Error: Insufficient permissions. You need data:read scope to view tasks.' 
           }] 
         };
       }
@@ -346,7 +347,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:read scope to view tasks.' 
+            text: 'Error: Insufficient permissions. You need data:read scope to view tasks.' 
           }] 
         };
       }
@@ -384,7 +385,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:read scope to view tasks.' 
+            text: 'Error: Insufficient permissions. You need data:read scope to view tasks.' 
           }] 
         };
       }
@@ -427,7 +428,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:write scope to create tasks.' 
+            text: 'Error: Insufficient permissions. You need data:write scope to create tasks.' 
           }] 
         };
       }
@@ -468,7 +469,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need project:write scope to delete tasks.' 
+            text: 'Error: Insufficient permissions. You need data:write scope to delete tasks.' 
           }] 
         };
       }
@@ -510,7 +511,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need member:read scope to view members.' 
+            text: 'Error: Insufficient permissions. You need organization:settings scope to view members.' 
           }] 
         };
       }
@@ -552,7 +553,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need member:write scope to invite members.' 
+            text: 'Error: Insufficient permissions. You need orgaization:settings scope to invite members.' 
           }] 
         };
       }
@@ -593,7 +594,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need member:write scope to remove members.' 
+            text: 'Error: Insufficient permissions. You need organization:settings scope to remove members.' 
           }] 
         };
       }
@@ -634,7 +635,7 @@ export function registerProjectManagementTools(server: McpServer) {
         return { 
           content: [{ 
             type: 'text', 
-            text: 'Error: Insufficient permissions. You need member:write scope to resend invites.' 
+            text: 'Error: Insufficient permissions. You need organization:settings scope to resend invites.' 
           }] 
         };
       }
