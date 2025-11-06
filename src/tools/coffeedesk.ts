@@ -216,8 +216,8 @@ export function registerProjectManagementTools(server: McpServer) {
       name: z.string().describe('Project name'),
       description: z.string().optional().describe('Project description'),
       priority: z.enum(['P1', 'P2', 'P3']).optional().describe('Project priority (P1=High, P2=Medium, P3=Low)'),
-      status: z.enum(['Backlog', 'Todo', 'InProgress', 'Done']).optional().describe('Project status'),
-      owner_id: z.string().optional().describe('Project owner user ID')
+      status: z.enum(['Backlog', 'Todo', 'InProgress', 'Done']).optional().describe('Project status')
+      // owner_id removed - API doesn't support assignment on creation
     },
     async (args: any, context: any) => {
       logger.info('✏️ Invoked create_project tool', { projectName: args.name });
@@ -233,14 +233,21 @@ export function registerProjectManagementTools(server: McpServer) {
 
       const userContext = getUserContext(context);
       try {
-        const projectData = {
-          ...args,
+        // Build project data without owner_id - explicitly construct object
+        const projectData: any = {
+          name: args.name,
           organization_id: userContext?.user?.organizationId
         };
+        
+        // Only add optional fields if they exist
+        if (args.description) projectData.description = args.description;
+        if (args.priority) projectData.priority = args.priority;
+        if (args.status) projectData.status = args.status;
+        
         logger.info('📝 Creating project with data:', { projectData });
         const project = await makeAuthenticatedRequest('/api/projects', userContext?.accessToken, {
           method: 'POST',
-          body: JSON.stringify(projectData)  // ✅ Using projectData
+          body: JSON.stringify(projectData)
         });
         return { 
           content: [{ 
@@ -423,8 +430,8 @@ export function registerProjectManagementTools(server: McpServer) {
       description: z.string().optional().describe('Task description'),
       project_id: z.string().optional().describe('Project ID to associate task with'),
       priority: z.enum(['P1', 'P2', 'P3']).optional().describe('Task priority (P1=High, P2=Medium, P3=Low)'),
-      status: z.enum(['Backlog', 'Todo', 'InProgress', 'Done']).optional().describe('Task status'),
-      assignee_id: z.string().optional().describe('User ID to assign task to')
+      status: z.enum(['Backlog', 'Todo', 'InProgress', 'Done']).optional().describe('Task status')
+      // assignee_id removed - API doesn't support assignment on creation
     },
     async (args: any, context: any) => {
       logger.info('✏️ Invoked create_task tool', { taskName: args.name });
@@ -440,10 +447,17 @@ export function registerProjectManagementTools(server: McpServer) {
 
       const userContext = getUserContext(context);
       try {
-        const taskData = {
-          ...args,
+        // Build task data without assignee_id - explicitly construct object
+        const taskData: any = {
+          name: args.name,
           organization_id: userContext?.user?.organizationId
         };
+        
+        // Only add optional fields if they exist
+        if (args.description) taskData.description = args.description;
+        if (args.project_id) taskData.project_id = args.project_id;
+        if (args.priority) taskData.priority = args.priority;
+        if (args.status) taskData.status = args.status;
 
         logger.info('📝 Creating task with data:', { taskData });
 
@@ -579,7 +593,7 @@ export function registerProjectManagementTools(server: McpServer) {
         logger.info('📝 Inviting member with data:', { memberData });
         const member = await makeAuthenticatedRequest('/api/workspace/members', userContext?.accessToken, {
           method: 'POST',
-          body: JSON.stringify(memberData)  // ✅ Using memberData
+          body: JSON.stringify(memberData)
         });
         return { 
           content: [{ 

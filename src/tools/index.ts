@@ -14,7 +14,7 @@ const toolsList = {
   // Project Tools - READ
   get_project: {
     name: 'get_project',
-    description: 'Retrieve a specific project by ID',
+    description: 'Retrieve a specific project by ID or name',
     requiredScopes: ['data:read'],
   },
   get_all_projects: {
