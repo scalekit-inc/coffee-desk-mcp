@@ -18,7 +18,7 @@ interface Config {
 const PORT = 3002;
 
 export const config: Config = {
-  serverName: 'CoffeeDesk CRM MCP Server',
+  serverName: 'CoffeeDesk Project Management MCP Server',
   serverVersion: '1.0.0',
   port: PORT,
   skEnvUrl: process.env.SK_ENV_URL || '',

@@ -10,128 +10,59 @@ interface AuthenticatedRequest extends Request {
     email: string;
     scopes: string[];
     role: string;
+    organizationId?: string;
   };
+  accessToken?: string;
 }
 
 const EXPECTED_AUDIENCE = config.publicUrl;
-
-// CoffeeDesk CRM configuration
-const CRM_BASE_URL = process.env.CRM_BASE_URL || '';
 
 export const WWWHeader = {
   HeaderKey: 'WWW-Authenticate',
   HeaderValue: `Bearer realm="OAuth", resource_metadata="${config.publicUrl}/.well-known/oauth-protected-resource"`
 };
 
-// Helper function to make authenticated requests to CoffeeDesk CRM
-async function makeCrmApiRequest(endpoint: string, accessToken?: string, options: RequestInit = {}) {
-  try {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    
-    logger.info('[CRM] Preparing API request:', { accessToken: !!accessToken, endpoint });
-
-    // Add access token as cookie if provided
-    if (accessToken) {
-      headers['Cookie'] = `auth_access_token=${accessToken};auth_refresh_token=${accessToken}`;
-    }
-    
-    if (options.headers) {
-      Object.assign(headers, options.headers);
-    }
-
-    const url = `${CRM_BASE_URL}${endpoint}`;
-    logger.info('[CRM] Making request:', { url, method: options.method || 'GET' });
-
-    const response = await fetch(url, { 
-      ...options, 
-      headers 
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      logger.error('[CRM] API request failed:', {
-        status: response.status,
-        statusText: response.statusText,
-        url,
-        errorBody: errorText.substring(0, 200)
-      });
-      
-      // Try to parse as JSON, but if it fails (HTML error page), throw with status
-      try {
-        const errorData = JSON.parse(errorText);
-        throw new Error(`CRM API error: ${response.status} - ${errorData.error || 'Unknown error'}`);
-      } catch {
-        throw new Error(`CRM API error: ${response.status} ${response.statusText}`);
-      }
-    }
-
-    const respObj = await response.json();
-    logger.info('[CRM] Request successful:', {
-      endpoint,
-      responseKeys: Object.keys(respObj)
-    });
-
-    return respObj;
-  } catch (error) {
-    logger.error(`[CRM] Request failed for ${endpoint}:`, error);
-    throw error;
+// Helper function to extract scopes from token payload
+function extractScopes(tokenPayload: any): string[] {
+  // Try different scope claim formats that Scalekit might use
+  if (tokenPayload.scopes) {
+    return Array.isArray(tokenPayload.scopes) 
+      ? tokenPayload.scopes 
+      : tokenPayload.scopes.split(' ');
   }
+  
+  if (tokenPayload.scope) {
+    return tokenPayload.scope.split(' ');
+  }
+  
+  // Check for permissions in custom claims
+  if (tokenPayload.permissions) {
+    return Array.isArray(tokenPayload.permissions)
+      ? tokenPayload.permissions
+      : tokenPayload.permissions.split(' ');
+  }
+  
+  logger.info('[AUTH] No scopes found in token, using empty array');
+  return [];
 }
 
-// Helper function to get current user session from CRM
-async function getUserSession(accessToken: string) {
-  try {
-    logger.info('[CRM] Fetching user session...');
-    
-    const sessionData = await makeCrmApiRequest('/session', accessToken);
-    
-    if (!sessionData || !sessionData.user) {
-      throw new Error('No user data in session response');
-    }
-    
-    logger.info('[CRM] Session user found:', {
-      id: sessionData.user.id,
-      email: sessionData.user.email
-    });
-    
-    return sessionData.user;
-    
-  } catch (error) {
-    logger.error('[CRM] Failed to fetch user session:', error);
-    throw new Error(`Failed to get user session from CoffeeDesk: ${error instanceof Error ? error.message : 'Unknown error'}`);
-  }
-}
-
-// Helper function to extract user role and scopes from CRM user data
-function extractUserPermissions(userData: any) {
-  // Extract role from memberships (first active membership)
-  let role = 'user'; // default role
-  let scopes: string[] = [];
-  
-  if (userData.memberships && userData.memberships.length > 0) {
-    const activeMembership = userData.memberships.find(
-      (m: any) => m.membership_status === 'ACTIVE'
-    ) || userData.memberships[0];
-    
-    if (activeMembership && activeMembership.roles && activeMembership.roles.length > 0) {
-      role = activeMembership.roles[0].name || 'user';
-      
-      // Extract scopes from role permissions if available
-      if (activeMembership.roles[0].permissions) {
-        scopes = activeMembership.roles[0].permissions.map((p: any) => p.name);
-      }
-    }
+// Helper function to extract role from token payload
+function extractRole(tokenPayload: any): string {
+  // Check various possible role claim locations
+  if (tokenPayload.role) {
+    return tokenPayload.role;
   }
   
-  logger.info('[CRM] Extracted permissions:', {
-    role,
-    scopes,
-    memberships: userData.memberships?.length || 0
-  });
+  if (tokenPayload['custom:role']) {
+    return tokenPayload['custom:role'];
+  }
   
-  return { role, scopes };
+  if (tokenPayload.roles && Array.isArray(tokenPayload.roles) && tokenPayload.roles.length > 0) {
+    return tokenPayload.roles[0];
+  }
+  
+  logger.info('[AUTH] No role found in token, defaulting to "user"');
+  return 'user';
 }
 
 export async function authMiddleware(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -195,16 +126,18 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         const tokenPayload = await scalekit.validateToken(token, validateTokenOptions);
         
         // ============================================================
-        // LOG 6: EXTRACT TOKEN PAYLOAD
+        // LOG 6: EXTRACT ALL CLAIMS FROM TOKEN
         // ============================================================
         const userId = (tokenPayload as any)?.sub;
         const userEmail = (tokenPayload as any)?.email;
-        const tokenScopes = (tokenPayload as any)?.scopes || (tokenPayload as any)?.scope?.split(' ') || [];
+        const organizationId = (tokenPayload as any)?.org_id || (tokenPayload as any)?.organization_id;
+        const userRole = extractRole(tokenPayload);
         
         logger.info('[OK] Token validated successfully:', {
             userId,
             email: userEmail,
-            tokenScopes
+            orgId: organizationId,
+            role: userRole
         });
         
         if (!userId) {
@@ -212,61 +145,50 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         }
         
         // ============================================================
-        // LOG 7: FETCH USER SESSION FROM CRM
+        // LOG 7: EXTRACT SCOPES AND ROLE FROM TOKEN
         // ============================================================
-        logger.info('[CRM] Fetching user session from CoffeeDesk CRM...');
-        
-        const userData = await getUserSession(token);
-        
-        if (!userData) {
-            logger.error('[ERROR] No user data in session:', { userId, email: userEmail });
-            throw new Error(`User session not found in CRM. User ID: ${userId}`);
+        let enforcedScopes: string[];
+
+        if (userRole === 'admin') {
+            enforcedScopes = ['data:read', 'data:write', 'organization:settings'];
+            logger.info('[AUTH] Admin role detected - granting all scopes');
+        } else {
+            enforcedScopes = ['data:read'];
+            logger.info('[AUTH] Member role detected - granting read-only scope');
         }
-        
-        logger.info('[OK] User session found:', {
-            id: userData.id,
-            email: userData.email
+
+        // Extract what scopes were in the token (for logging)
+        // Extract what scopes were in the token (for logging)
+        const tokenScopes = extractScopes(tokenPayload);
+        logger.info('[AUTH] Scope enforcement:', {
+            role: userRole,
+            tokenScopes: tokenScopes,
+            enforcedScopes: enforcedScopes
         });
 
         // ============================================================
-        // LOG 8: EXTRACT PERMISSIONS FROM CRM USER DATA
-        // ============================================================
-        const { role, scopes: crmScopes } = extractUserPermissions(userData);
-
-        // ============================================================
-        // LOG 9: SCOPE INTERSECTION
-        // ============================================================
-        // Use CRM scopes as the authoritative source
-        const effectiveScopes = crmScopes.length > 0 ? crmScopes : tokenScopes;
-        
-        logger.info('[SCOPES] Scope calculation complete:', {
-            tokenScopes,
-            crmScopes,
-            effectiveScopes,
-            role
-        });
-
-        // ============================================================
-        // LOG 10: SET AUTHENTICATED USER
+        // LOG 8: SET AUTHENTICATED USER (NO CRM CALL NEEDED!)
         // ============================================================
         req.user = {
-            id: userData.id,
-            email: userData.email || userEmail,
-            scopes: effectiveScopes,
-            role: role
+            id: userId,
+            email: userEmail,
+            scopes: enforcedScopes,
+            role: userRole,
+            organizationId: organizationId
         };
 
         logger.info('[SUCCESS] Authentication successful!', {
             userId: req.user.id,
             role: req.user.role,
-            permissions: req.user.scopes.length
+            scopes: req.user.scopes,
+            orgId: req.user.organizationId
         });
         
         next();
         
     } catch (err) {
         // ============================================================
-        // LOG 11: ERROR HANDLING
+        // LOG 9: ERROR HANDLING
         // ============================================================
         logger.error('[ERROR] Authentication failed:', { 
             error: err instanceof Error ? err.message : String(err),
@@ -288,6 +210,8 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
                 error_description: err instanceof Error ? err.message : 'Invalid or missing Bearer token'
             });
     }
+
+
 }
 
 // Helper function to validate tool-level scopes
