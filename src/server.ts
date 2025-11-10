@@ -123,10 +123,10 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 // ============================================================
 
 const server = app.listen(config.port, () => {
-  logger.info('🚀 CoffeeDesk CRM MCP Server Started', {
+  logger.info('🚀 CoffeeDesk PM App MCP Server Started', {
     port: config.port,
     publicUrl: config.publicUrl,
-    environment: process.env.NODE_ENV || 'development',
+    environment: process.env.NODE_ENV || '',
     endpoints: {
       health: `${config.publicUrl}/health`,
       discovery: `${config.publicUrl}/.well-known/oauth-protected-resource`,
@@ -140,7 +140,7 @@ const server = app.listen(config.port, () => {
   logger.info('💡 Next steps:', {
     step1: 'Configure your Scalekit application with the endpoints above',
     step2: 'Update your .env file with Scalekit credentials',
-    step3: 'Add this server to Claude Desktop or use with any MCP client',
+    step3: 'Add this server to Claude Desktop, MCP Jam or use with any MCP client',
     step4: 'Start using the CRM tools!'
   });
 });

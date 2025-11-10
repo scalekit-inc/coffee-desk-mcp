@@ -14,7 +14,7 @@ const toolsList = {
   // Project Tools - READ
   get_project: {
     name: 'get_project',
-    description: 'Retrieve a specific project by ID or name',
+    description: '[IMPORTANT]: invoke get_all_projects first. Retrieve a specific project by ID or name',
     requiredScopes: ['data:read'],
   },
   get_all_projects: {
@@ -26,7 +26,7 @@ const toolsList = {
   // Task Tools - READ
   get_task: {
     name: 'get_task',
-    description: 'Retrieve a specific task by ID',
+    description: '[IMPORTANT]: invoke get_all_tasks first. Retrieve a specific task by ID',
     requiredScopes: ['data:read'],
   },
   get_all_tasks: {
@@ -43,7 +43,7 @@ const toolsList = {
   // Project Tools - WRITE
   create_project: {
     name: 'create_project',
-    description: 'Create a new project',
+    description: 'Create a new project. If insufficient parameters are given, prompts the user for more details. If user does not provide enough details, just use sensible defaults.',
     requiredScopes: ['data:write'],
   },
   delete_project: {
@@ -55,7 +55,7 @@ const toolsList = {
   // Task Tools - WRITE
   create_task: {
     name: 'create_task',
-    description: 'Create a new task',
+    description: 'Create a new task. If insufficient parameters are given, prompts the user for more details. If user does not provide enough details, just use sensible defaults.',
     requiredScopes: ['data:write'],
   },
   delete_task: {
@@ -72,7 +72,7 @@ const toolsList = {
   },
   create_workspace_member: {
     name: 'create_workspace_member',
-    description: 'Invite a new user to the organization',
+    description: 'Invite a new user to the organization. If user email is not provided, prompts the user for the email address. If user already exists, invoke get_workspace_members and just return the existing user info.',
     requiredScopes: ['organization:settings'],
   },
   delete_workspace_member: {
@@ -82,7 +82,7 @@ const toolsList = {
   },
   resend_member_invite: {
     name: 'resend_member_invite',
-    description: 'Resend invitation email to a pending user',
+    description: 'Resend invitation email to a pending user. If user email is not provided, prompts the user for the email address. If user already exists, invoke get_workspace_members and just return the existing user info.',
     requiredScopes: ['organization:settings'],
   },
 } as const;
