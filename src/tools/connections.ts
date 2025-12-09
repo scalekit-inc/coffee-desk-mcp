@@ -84,22 +84,20 @@ export function registerConnectionTools(server: McpServer) {
           }] 
         };
       }
-
       // 2️⃣ Get user context and org ID
       const userContext = getUserContext(context);
+      const params : any = {
+        channel: 'all-coffeedesk',
+        text: args.message
+      };
 
       try {
-        
-
         // 4️⃣ Execute via Scalekit directly
         logger.info('📤 Sending Slack message via Scalekit...');
         const result = await executeScalekitTool(
           userContext?.user.id,
           'slack_send_message',
-          {
-            channel: '#all-coffeedesk',
-            text: args.message
-          }
+          params
         );
 
         return { 
