@@ -15,16 +15,18 @@ async function getScalekitAccessToken(): Promise<string> {
   try {
     logger.info('🔑 Getting Scalekit access token...');
     
+    const params = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: config.skClientId,
+      client_secret: config.skClientSecret,
+    });
+
     const response = await fetch(`${config.skEnvUrl}/oauth/token`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: JSON.stringify({
-        grant_type: 'client_credentials',
-        client_id: config.skClientId,
-        client_secret: config.skClientSecret,
-      }),
+      body: params.toString(),
     });
 
     if (!response.ok) {
