@@ -78,8 +78,8 @@ export async function executeScalekitTool(
       },
       body: JSON.stringify({
         identifier: userId,
-        tool: toolName,
-        tool_input: input,
+        tool_name: toolName,
+        params: input,
       }),
     });
 
