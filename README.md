@@ -58,11 +58,11 @@ SK_CLIENT_SECRET=sks_your_client_secret_here
 
 # Server Configuration
 PORT=3002
-PUBLIC_URL=http://localhost:3002
+PUBLIC_URL=http://localhost:3002 or https://your-mcp-server-url.com
 
 # CRM API Configuration
-CRM_BASE_URL=https://your-crm-api.run.app
-API_SECRET_KEY=your_crm_api_secret_key_here
+CRM_BASE_URL=https://your-crm-api.run.app/api
+API_BASE_URL=https://your-crm-api.run.app
 ```
 
 ### 3. Set Up Scalekit Application
@@ -76,9 +76,9 @@ API_SECRET_KEY=your_crm_api_secret_key_here
    - `openid`
    - `profile`
    - `email`
-   - `crm:read`
-   - `crm:write`
-   - `crm:admin`
+   - `data:read`
+   - `data:write`
+   - `organization:settings`
 
 ### 4. Build and Run
 
@@ -111,7 +111,7 @@ coffeedesk-crm-mcp/
 │   │   └── transport.ts    # MCP transport layer
 │   └── tools/
 │       ├── index.ts        # Tool definitions and registry
-│       └── crm.ts          # CRM tool implementations
+│       └── coffeedesk.ts          # CRM tool implementations
 ├── dist/                   # Compiled JavaScript (generated)
 ├── package.json            # Project dependencies
 ├── tsconfig.json          # TypeScript configuration
@@ -121,39 +121,27 @@ coffeedesk-crm-mcp/
 
 ## Available MCP Tools
 
-### Lead Management
+### Project Management
 
-- **`get_leads`** - Retrieve all leads (requires `crm:read`)
-- **`get_lead`** - Get a specific lead by ID (requires `crm:read`)
-- **`create_lead`** - Create a new lead (requires `crm:write`)
-- **`update_lead`** - Update an existing lead (requires `crm:write`)
-- **`delete_lead`** - Delete a lead (requires `crm:write`)
+- **`get_project`** - Retrieve a specific project by ID
+- **`get_all_projects`** - Retrieve all projects for the organization
+- **`create_project`** - Create a new project (name, description, status, priority)
+- **`delete_project`** - Delete a project by ID
 
 ### Task Management
 
-- **`get_tasks`** - Retrieve all tasks (requires `crm:read`)
-- **`get_task`** - Get a specific task by ID (requires `crm:read`)
-- **`create_task`** - Create a new task (requires `crm:write`)
-- **`update_task`** - Update an existing task (requires `crm:write`)
-- **`delete_task`** - Delete a task (requires `crm:write`)
+- **`get_task`** - Get a specific task by ID
+- **`get_all_tasks`** - Retrieve all tasks for the organization
+- **`get_project_tasks`** - Retrieve all tasks for a specific project
+- **`create_task`** - Create a new task (name, description, status, priority, project_id)
+- **`delete_task`** - Delete a task by ID
 
-### User Management
+### Workspace Member Management
 
-- **`get_users`** - Retrieve all users (requires `crm:read`)
-
-### Activity Management
-
-- **`get_activities`** - Retrieve all activities (requires `crm:read`)
-- **`get_recent_activities`** - Get recent activities (requires `crm:read`)
-- **`create_activity`** - Create a new activity (requires `crm:write`)
-
-### Note Management
-
-- **`get_notes`** - Retrieve all notes (requires `crm:read`)
-- **`get_notes_for_lead`** - Get notes for a specific lead (requires `crm:read`)
-- **`create_note`** - Create a new note (requires `crm:write`)
-- **`update_note`** - Update an existing note (requires `crm:write`)
-- **`delete_note`** - Delete a note (requires `crm:write`)
+- **`get_workspace_members`** - Retrieve all users in the workspace/organization
+- **`create_workspace_member`** - Invite a new user to the organization (email, firstName, lastName, role)
+- **`delete_workspace_member`** - Remove a user from the workspace
+- **`resend_member_invite`** - Resend invitation email to a pending user
 
 ## Using with Claude Desktop
 
@@ -174,7 +162,7 @@ Add this server to your Claude Desktop configuration:
         "authorizationUrl": "http://localhost:3002/oauth/authorize",
         "tokenUrl": "http://localhost:3002/oauth/token",
         "registrationUrl": "http://localhost:3002/register",
-        "scope": "openid profile email crm:read crm:write"
+        "scope": "openid profile email data:read data:write organization:settings"
       }
     }
   }
@@ -187,7 +175,7 @@ After adding the configuration, restart Claude Desktop to load the new MCP serve
 
 ### 3. Authenticate
 
-When you first use a CRM tool, Claude will:
+When you first use a PM tool, Claude will:
 1. Open a browser window for Scalekit authentication
 2. Ask you to sign in with your organization
 3. Request permission for the specified scopes
@@ -261,7 +249,7 @@ When you first use a CRM tool, Claude will:
        │ 7. Make API Request
        ▼
 ┌─────────────────────┐
-│   CRM API           │
+│   Coffeedesk API    │
 └─────────────────────┘
 ```
 
@@ -274,39 +262,39 @@ The server implements fine-grained access control using OAuth scopes:
 - **`openid`** - OpenID Connect authentication
 - **`profile`** - User profile information
 - **`email`** - User email address
-- **`crm:read`** - Read access to CRM data
-- **`crm:write`** - Create, update, and delete CRM data
-- **`crm:admin`** - Administrative access (future use)
+- **`data:read`** - Read access to Coffeedesk data
+- **`data:write`** - Create, update, and delete Coffeedesk data
+- **`organization:settings`** - Administrative access (future use)
 
 ### Scope Validation
 
 Each tool requires specific scopes. For example:
-- Reading leads requires `crm:read`
-- Creating a lead requires `crm:write`
-- Deleting a lead requires `crm:write`
+- Reading tasks and projects requires `data:read`
+- Creating a task or project requires `data:write`
+- Deleting a task or project requires `data:write`
 
 The server validates both:
 1. **Token Scopes** - Scopes granted by Scalekit
-2. **User Permissions** - Scopes assigned to the user in the CRM database
+2. **User Permissions** - Scopes assigned to the user in the Coffeedesk MCP Server in the coffeedesk.ts file.
 
 Only the intersection of these scopes is allowed, ensuring proper access control.
 
 ## Development Tips
 
-### Running with ngrok
+### Running with render
 
 For local development with public URL access:
 
 ```bash
-# Start ngrok
-ngrok http 3002
+npm run build
+
+npm start
 
 # Update .env with ngrok URL
-PUBLIC_URL=https://your-ngrok-url.ngrok-free.app
+PUBLIC_URL=http://localhost:3002
 
-# Restart the server
-npm run dev
-```
+npx @mcpjam/inspector@latest    
+
 
 Don't forget to update the redirect URLs in your Scalekit application!
 
@@ -322,6 +310,9 @@ Change the log level in `.env`:
 ```env
 LOG_LEVEL=debug
 ```
+
+Enter the details required in the add server section of MCPJam and test your MCP server with an LLM of your choice in the playground!
+
 
 ### Hot Reload
 
@@ -344,19 +335,19 @@ During development, use `npm run dev` for automatic TypeScript compilation and h
 
 **Problem**: "Insufficient permissions"
 - **Solution**: 
-  - Check that the user has the required scopes in the CRM database
+  - Check that the user has the required scopes in the Coffeedesk.ts file.
   - Verify the Scalekit token includes the necessary scopes
   - Review the tool's scope requirements
 
-**Problem**: "User not found via CRM API"
+**Problem**: "User not found via Coffeedesk API"
 - **Solution**:
-  - Ensure the user exists in the CRM database
+  - Ensure the user exists in the Coffeedesk database
   - Check the `user_id` format (may need `fullstack-` prefix)
-  - Verify CRM API is accessible and `API_SECRET_KEY` is correct
+  - Verify Coffeedesk API is accessible and `API_SECRET_KEY` is correct
 
 ### Connection Issues
 
-**Problem**: "CRM API request failed"
+**Problem**: "Coffeedesk API request failed"
 - **Solution**:
   - Verify `CRM_BASE_URL` is correct and accessible
   - Check `API_SECRET_KEY` is valid
@@ -401,6 +392,7 @@ This server can be deployed to:
 - **Heroku**
 - **Azure App Service**
 - **DigitalOcean App Platform**
+- **Render Web Services**
 - **Your own VPS**
 
 ## Contributing

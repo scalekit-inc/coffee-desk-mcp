@@ -282,9 +282,9 @@ oauthRouter.get('/mcp-metadata', (req, res) => {
   logger.info('📋 MCP metadata request');
   
   res.json({
-    name: "Coffeedesk CRM MCP Server",
+    name: "Coffeedesk Project Management MCP Server",
     version: config.serverVersion,
-    description: "Enterprise CRM with Scalekit OAuth authentication",
+    description: "Enterprise Project Management Software with Scalekit OAuth authentication",
     capabilities: {
       tools: true,
       resources: false,
