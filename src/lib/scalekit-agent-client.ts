@@ -50,8 +50,7 @@ async function getScalekitAccessToken(): Promise<string> {
  * @param input - Tool-specific parameters
  */
 export async function executeScalekitTool(
-  organizationId: string,
-  connectionId: string,
+  userId: string,
   toolName: string,
   input: Record<string, any>
 ): Promise<any> {
@@ -60,11 +59,10 @@ export async function executeScalekitTool(
     const accessToken = await getScalekitAccessToken();
 
     // 2️⃣ Build Scalekit API endpoint
-    const executeUrl = `${config.skEnvUrl}/api/v1/organizations/${organizationId}/connections/${connectionId}/execute`;
+    const executeUrl = `${config.skEnvUrl}/api/v1/execute_tool`;
 
     logger.info('🚀 Executing Scalekit Agent Actions tool:', {
-      organizationId,
-      connectionId,
+      userId,
       toolName,
       url: executeUrl,
     });
@@ -77,8 +75,9 @@ export async function executeScalekitTool(
         'Authorization': `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
+        identifier: userId,
         tool: toolName,
-        input: input,
+        tool_input: input,
       }),
     });
 

@@ -91,24 +91,14 @@ const toolsList = {
   //Connections / Integrations Tools
     send_slack_message: {
     name: 'send_slack_message',
-    description: 'Send a message to a Slack channel',
-    requiredScopes: ['integrations:write'],
+    description: 'Send a message to a Slack channel. If insufficient parameters are given, prompts the user for more details. If user does not provide enough details, just use sensible defaults.',
+    requiredScopes: ['data:write'],
   },
   create_github_issue: {
     name: 'create_github_issue',
-    description: 'Create an issue in a GitHub repository',
-    requiredScopes: ['integrations:write'],
-  },
-  list_slack_channels: {
-    name: 'list_slack_channels',
-    description: 'List all Slack channels in the workspace',
-    requiredScopes: ['integrations:read'],
-  },
-  list_github_repos: {
-    name: 'list_github_repos',
-    description: 'List all GitHub repositories',
-    requiredScopes: ['integrations:read'],
-  },
+    description: 'Create an issue in a GitHub repository, body is optional. If insufficient parameters are given, prompts the user for more details. If user does not provide enough details, just use sensible defaults.',
+    requiredScopes: ['data:write'],
+  }
 } as const;
 
 export type ToolKey = keyof typeof toolsList;
