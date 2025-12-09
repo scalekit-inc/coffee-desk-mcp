@@ -53,20 +53,6 @@ function validateUserScopes(context: any, toolName: keyof typeof TOOLS): boolean
 /**
  * Get organization ID from user context
  */
-function getOrganizationId(context: any): string | null {
-  const userContext = getUserContext(context);
-  
-  // Get org ID from user context (should be in JWT token)
-  const orgId = userContext?.user?.organizationId;
-  
-  if (!orgId) {
-    logger.error('❌ No organization ID in user context!', {
-      user: userContext?.user
-    });
-  }
-  
-  return orgId || null;
-}
 
 /**
  * Register all Agent Actions / Integration tools
@@ -81,9 +67,7 @@ export function registerConnectionTools(server: McpServer) {
     TOOLS.send_slack_message.name,
     TOOLS.send_slack_message.description,
     {
-      //channel: z.string().describe('Slack channel name (e.g., "general") or channel ID (e.g., "C01234567")'),
-      message: z.string().describe('Message text to send'),
-      //thread_ts: z.string().optional().describe('Thread timestamp to reply to (optional)')
+      message: z.string().describe('Message text to send')
     },
     async (args: any, context: any) => {
       logger.info('💬 Invoked send_slack_message tool', { 
@@ -103,20 +87,9 @@ export function registerConnectionTools(server: McpServer) {
 
       // 2️⃣ Get user context and org ID
       const userContext = getUserContext(context);
-      const organizationId = getOrganizationId(context);
-      
-      if (!organizationId) {
-        return { 
-          content: [{ 
-            type: 'text', 
-            text: 'Error: Could not determine organization ID. Please ensure you are authenticated.' 
-          }] 
-        };
-      }
 
       try {
-        // 3️⃣ Get Slack connection ID from Go backend
-        logger.info('🔍 Getting Slack connection for org:', organizationId);
+        
 
         // 4️⃣ Execute via Scalekit directly
         logger.info('📤 Sending Slack message via Scalekit...');
@@ -125,8 +98,7 @@ export function registerConnectionTools(server: McpServer) {
           'slack_send_message',
           {
             channel: '#all-coffeedesk',
-            text: args.message,
-            //...(args.thread_ts && { thread_ts: args.thread_ts })
+            text: args.message
           }
         );
 
@@ -148,73 +120,6 @@ export function registerConnectionTools(server: McpServer) {
     }
   );
 
-//   TOOLS.list_slack_channels.registeredTool = server.tool(
-//     TOOLS.list_slack_channels.name,
-//     TOOLS.list_slack_channels.description,
-//     {},
-//     async (_args: any, context: any) => {
-//       logger.info('📋 Invoked list_slack_channels tool');
-      
-//       if (!validateUserScopes(context, 'list_slack_channels')) {
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: 'Error: Insufficient permissions. You need integrations:read scope.' 
-//           }] 
-//         };
-//       }
-
-//       const userContext = getUserContext(context);
-//       const organizationId = getOrganizationId(context);
-      
-//       if (!organizationId) {
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: 'Error: Could not determine organization ID.' 
-//           }] 
-//         };
-//       }
-
-//       try {
-//         const connectionId = await getConnectionId(
-//           organizationId,
-//           'slack',
-//           userContext?.accessToken
-//         );
-
-//         const result = await executeScalekitTool(
-//           userContext?.user.id,
-//           'conversations.list',
-//           {
-//             exclude_archived: true,
-//             limit: 100
-//           }
-//         );
-
-//         // Format nicely
-//         const channels = result.channels || [];
-//         const channelList = channels
-//           .map((ch: any) => `• #${ch.name} (${ch.id})${ch.is_private ? ' 🔒' : ''}`)
-//           .join('\n');
-
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: `📋 Slack Channels (${channels.length}):\n\n${channelList || 'No channels found'}` 
-//           }] 
-//         };
-//       } catch (error) {
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: `Error: ${error instanceof Error ? error.message : String(error)}` 
-//           }] 
-//         };
-//       }
-//     }
-//   );
-
   // ============================================================
   // GITHUB TOOLS
   // ============================================================
@@ -223,12 +128,8 @@ export function registerConnectionTools(server: McpServer) {
     TOOLS.create_github_issue.name,
     TOOLS.create_github_issue.description,
     {
-      //owner: z.string().describe('Repository owner (username or org)'),
-      //repo: z.string().describe('Repository name'),
       title: z.string().describe('Issue title'),
       body: z.string().optional().describe('Issue description'),
-    //   labels: z.array(z.string()).optional().describe('Labels to add'),
-    //   assignees: z.array(z.string()).optional().describe('GitHub usernames to assign')
     },
     async (args: any, context: any) => {
       logger.info('🐛 Invoked create_github_issue tool', { 
@@ -245,25 +146,9 @@ export function registerConnectionTools(server: McpServer) {
         };
       }
 
-      const userContext = getUserContext(context);
-      const organizationId = getOrganizationId(context);
-      
-      if (!organizationId) {
-        return { 
-          content: [{ 
-            type: 'text', 
-            text: 'Error: Could not determine organization ID.' 
-          }] 
-        };
-      }
+      const userContext = getUserContext(context);;
 
       try {
-        const connectionId = await getConnectionId(
-          organizationId,
-          'github',
-          userContext?.accessToken
-        );
-
         const params: any = {
           owner: 'HashirrLukmahn',
           repo: 'test',
@@ -300,70 +185,4 @@ export function registerConnectionTools(server: McpServer) {
       }
     }
   );
-
-//   TOOLS.list_github_repos.registeredTool = server.tool(
-//     TOOLS.list_github_repos.name,
-//     TOOLS.list_github_repos.description,
-//     {},
-//     async (_args: any, context: any) => {
-//       logger.info('📚 Invoked list_github_repos tool');
-      
-//       if (!validateUserScopes(context, 'list_github_repos')) {
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: 'Error: Insufficient permissions. You need integrations:read scope.' 
-//           }] 
-//         };
-//       }
-
-//       const userContext = getUserContext(context);
-//       const organizationId = getOrganizationId(context);
-      
-//       if (!organizationId) {
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: 'Error: Could not determine organization ID.' 
-//           }] 
-//         };
-//       }
-
-//       try {
-//         const connectionId = await getConnectionId(
-//           organizationId,
-//           'github',
-//           userContext?.accessToken
-//         );
-
-//         const result = await executeScalekitTool(
-//           userContext?.user.id,
-//           'repos.listForAuthenticatedUser',
-//           { per_page: 50 }
-//         );
-
-//         const repos = result || [];
-//         const repoList = repos
-//           .slice(0, 20) // Show only first 20
-//           .map((repo: any) => `• ${repo.full_name}${repo.private ? ' 🔒' : ''} - ${repo.description || 'No description'}`)
-//           .join('\n');
-
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: `📚 GitHub Repositories (showing ${Math.min(repos.length, 20)} of ${repos.length}):\n\n${repoList || 'No repositories found'}` 
-//           }] 
-//         };
-//       } catch (error) {
-//         return { 
-//           content: [{ 
-//             type: 'text', 
-//             text: `Error: ${error instanceof Error ? error.message : String(error)}` 
-//           }] 
-//         };
-//       }
-//     }
-//   );
-
-//   logger.info('✅ All Agent Actions tools registered'); 
 }
