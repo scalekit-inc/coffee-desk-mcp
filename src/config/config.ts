@@ -28,5 +28,4 @@ export const config: Config = {
   mcpServerId: process.env.MCP_SERVER_ID || '',
   protectedResourceMetadata: process.env.PROTECTED_RESOURCE_METADATA || '',
   publicUrl: process.env.PUBLIC_URL || '',
-  
 };

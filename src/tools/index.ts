@@ -1,5 +1,6 @@
 import { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerProjectManagementTools } from './coffeedesk.js';
+import { registerConnectionTools } from './connections.js';
 import { logger } from '../lib/logger.js';
 
 /**
@@ -10,6 +11,7 @@ import { logger } from '../lib/logger.js';
  * - data:write: Create, update, and delete projects and tasks
  * - organization:settings Read access to workspace members, manage workspace members (invite, delete, update)
  */
+
 const toolsList = {
   // Project Tools - READ
   get_project: {
@@ -85,6 +87,28 @@ const toolsList = {
     description: 'Resend invitation email to a pending user. If user email is not provided, prompts the user for the email address. If user already exists, invoke get_workspace_members and just return the existing user info.',
     requiredScopes: ['organization:settings'],
   },
+
+  //Connections / Integrations Tools
+    send_slack_message: {
+    name: 'send_slack_message',
+    description: 'Send a message to a Slack channel',
+    requiredScopes: ['integrations:write'],
+  },
+  create_github_issue: {
+    name: 'create_github_issue',
+    description: 'Create an issue in a GitHub repository',
+    requiredScopes: ['integrations:write'],
+  },
+  list_slack_channels: {
+    name: 'list_slack_channels',
+    description: 'List all Slack channels in the workspace',
+    requiredScopes: ['integrations:read'],
+  },
+  list_github_repos: {
+    name: 'list_github_repos',
+    description: 'List all GitHub repositories',
+    requiredScopes: ['integrations:read'],
+  },
 } as const;
 
 export type ToolKey = keyof typeof toolsList;
@@ -116,6 +140,7 @@ export function registerTools(server: McpServer) {
   
   try {
     registerProjectManagementTools(server);
+    registerConnectionTools(server); // 
     
     // Verify tools were registered by counting
     const registeredCount = Object.values(TOOLS).filter(t => t.registeredTool).length;
