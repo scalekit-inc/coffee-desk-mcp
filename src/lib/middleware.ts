@@ -48,14 +48,7 @@ function extractScopes(tokenPayload: any): string[] {
 
 // Helper function to extract role from token payload
 function extractRole(tokenPayload: any): string {
-  // Check various possible role claim locations
-  if (tokenPayload.role) {
-    return tokenPayload.role;
-  }
   
-  if (tokenPayload['custom:role']) {
-    return tokenPayload['custom:role'];
-  }
   
   if (tokenPayload.roles && Array.isArray(tokenPayload.roles) && tokenPayload.roles.length > 0) {
     return tokenPayload.roles[0];
