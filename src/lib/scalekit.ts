@@ -4,12 +4,12 @@ import { logger } from './logger.js';
 
 // Single shared Scalekit instance
 export const scalekit = new Scalekit(
-  config.skEnvUrl, 
-  config.skClientId, 
-  config.skClientSecret
+  config.scalekitEnvironmentUrl, 
+  config.scalekitClientId, 
+  config.scalekitClientSecret
 );
 
 logger.info('Scalekit SDK initialized:', {
-  envUrl: config.skEnvUrl,
-  clientId: config.skClientId?.substring(0, 10) + '...'
+  envUrl: config.scalekitEnvironmentUrl,
+  clientId: config.scalekitClientId?.substring(0, 10) + '...'
 });
