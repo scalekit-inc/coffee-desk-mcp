@@ -37,8 +37,8 @@ oauthRouter.post('/register', async (req, res) => {
   
   try {
     const response = {
-      client_id: config.skClientId,
-      client_secret: config.skClientSecret,
+      client_id: config.scalekitClientId,
+      client_secret: config.scalekitClientSecret,
       client_name: req.body.client_name,
       redirect_uris: req.body.redirect_uris,
       grant_types: req.body.grant_types || ['authorization_code', 'refresh_token'],
@@ -125,7 +125,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
       logger.info('ðŸ”„ Exchanging authorization code for tokens...');
       
       // Call Scalekit's token endpoint directly
-      const tokenResponse = await fetch(`${config.skEnvUrl}/oauth/token`, {
+      const tokenResponse = await fetch(`${config.scalekitEnvironmentUrl}/oauth/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -134,8 +134,8 @@ oauthRouter.post('/oauth/token', async (req, res) => {
           grant_type: 'authorization_code',
           code: code,
           redirect_uri: redirect_uri,
-          client_id: client_id || config.skClientId,
-          client_secret: client_secret || config.skClientSecret
+          client_id: client_id || config.scalekitClientId,
+          client_secret: client_secret || config.scalekitClientSecret
         })
       });
       
@@ -162,7 +162,7 @@ oauthRouter.post('/oauth/token', async (req, res) => {
       logger.info('ðŸ”„ Refreshing access token...');
       
       // Call Scalekit's token endpoint directly
-      const tokenResponse = await fetch(`${config.skEnvUrl}/oauth/token`, {
+      const tokenResponse = await fetch(`${config.scalekitEnvironmentUrl}/oauth/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -170,8 +170,8 @@ oauthRouter.post('/oauth/token', async (req, res) => {
         body: JSON.stringify({
           grant_type: 'refresh_token',
           refresh_token: refresh_token,
-          client_id: client_id || config.skClientId,
-          client_secret: client_secret || config.skClientSecret
+          client_id: client_id || config.scalekitClientId,
+          client_secret: client_secret || config.scalekitClientSecret
         })
       });
       
