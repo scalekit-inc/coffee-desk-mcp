@@ -14,7 +14,8 @@ Get your CoffeeDesk CRM MCP Server running in 5 minutes!
 ### Step 1: Install Dependencies (1 min)
 
 ```bash
-cd coffeedesk-crm-mcp
+git clone https://github.com/scalekit-inc/coffee-desk-mcp.git
+cd coffee-desk-mcp
 npm install
 ```
 
@@ -26,18 +27,18 @@ cp .env.example .env
 
 # Edit .env file
 # Required fields:
-# - SK_ENV_URL
-# - SK_CLIENT_ID
-# - SK_CLIENT_SECRET
+# - SCALEKIT_ENVIRONMENT_URL
+# - SCALEKIT_CLIENT_ID
+# - SCALEKIT_CLIENT_SECRET
 # - CRM_BASE_URL
 # - API_SECRET_KEY
 ```
 
 **Quick .env Template:**
 ```env
-SK_ENV_URL=https://your-env.scalekit.com
-SK_CLIENT_ID=skc_your_client_id
-SK_CLIENT_SECRET=sks_your_secret
+SCALEKIT_ENVIRONMENT_URL=https://your-env.scalekit.com
+SCALEKIT_CLIENT_ID=skc_your_client_id
+SCALEKIT_CLIENT_SECRET=sks_your_secret
 PUBLIC_URL=http://localhost:3002
 CRM_BASE_URL=https://your-crm-api.run.app
 API_SECRET_KEY=your_api_key

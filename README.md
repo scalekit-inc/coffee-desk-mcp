@@ -31,8 +31,8 @@ Before you begin, ensure you have:
 ### 1. Clone and Install
 
 ```bash
-# Navigate to your project directory
-cd coffeedesk-crm-mcp
+git clone https://github.com/scalekit-inc/coffee-desk-mcp.git
+cd coffee-desk-mcp
 
 # Install dependencies
 npm install
@@ -52,9 +52,9 @@ Required environment variables:
 
 ```env
 # Scalekit Configuration
-SK_ENV_URL=https://your-environment.scalekit.com
-SK_CLIENT_ID=skc_your_client_id_here
-SK_CLIENT_SECRET=sks_your_client_secret_here
+SCALEKIT_ENVIRONMENT_URL=https://your-environment.scalekit.com
+SCALEKIT_CLIENT_ID=skc_your_client_id_here
+SCALEKIT_CLIENT_SECRET=sks_your_client_secret_here
 
 # Server Configuration
 PORT=3002
@@ -364,7 +364,7 @@ During development, use `npm run dev` for automatic TypeScript compilation and h
 
 **Problem**: "Cannot connect to Scalekit"
 - **Solution**:
-  - Verify `SK_ENV_URL` is correct
+  - Verify `SCALEKIT_ENVIRONMENT_URL` is correct
   - Check internet connectivity
   - Ensure Scalekit service is operational
 

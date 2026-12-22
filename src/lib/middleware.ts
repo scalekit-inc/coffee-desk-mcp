@@ -201,7 +201,7 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
         
         logger.info('[AUTH] Token validation config:', {
             expectedAudience: EXPECTED_AUDIENCE,
-            scalekitEnvUrl: config.skEnvUrl
+            scalekitEnvironmentUrl: config.scalekitEnvironmentUrl
         });
         
         const tokenPayload = await scalekit.validateToken(token, validateTokenOptions);
